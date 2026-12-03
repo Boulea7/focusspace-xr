@@ -1,0 +1,442 @@
+package io.github.boulea7.focusspace.ui
+
+import android.os.SystemClock as AndroidClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
+import io.github.boulea7.focusspace.core.FocusRules
+import io.github.boulea7.focusspace.core.WoodfishTimbre
+import io.github.boulea7.focusspace.i18n.FocusStrings
+import io.github.boulea7.focusspace.state.FocusController
+import io.github.boulea7.focusspace.state.FocusUiState
+import io.github.boulea7.focusspace.tokens.FocusTokens
+import io.github.boulea7.focusspace.tokens.focusCardSurface
+import io.github.boulea7.focusspace.tokens.focusHitTarget
+import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.roundToInt
+
+private data class FishBurst(val id: Int, val bornMs: Long, val enhanced: Boolean)
+
+/**
+ * W1's largest interactive piece (SPEC §5.5): an original warm-wood Canvas
+ * wooden fish. Gaze hover + pinch (the PICO spatial chain drives
+ * [clickable]), controller ray trigger, global `K` or focused `Space` all route
+ * through [FocusController.tapWoodfish]; each tap produces the fixed five
+ * feedbacks (synthesised sound, 180 ms rebound, gold ring + particles, short
+ * haptic, count + 2 s combo). Rapid taps restart the rebound and add bursts
+ * without queueing; counts never drop.
+ */
+@Composable
+fun WoodfishPad(
+    copy: FocusStrings,
+    state: FocusUiState,
+    controller: FocusController,
+    haptics: FocusHaptics,
+    modifier: Modifier = Modifier,
+) {
+    val settings = state.settings
+    val reduceMotion = settings.reduceMotion
+    val todayTaps = state.stats.todayFishTaps
+    val combo = state.fishComboDisplay
+
+    val rebound = remember { Animatable(1f) }
+    val rise = remember { Animatable(0f) }
+    val bursts = remember { mutableStateListOf<FishBurst>() }
+    var nowMs by remember { mutableLongStateOf(AndroidClock.uptimeMillis()) }
+    var burstSeq by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val risePx = with(density) { 46.dp.toPx() }
+
+    // Frame clock for the ~500 ms halo / particle lifetimes; runs at ~60 Hz and
+    // only publishes a new clock while bursts are alive.
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (bursts.isNotEmpty()) {
+                nowMs = AndroidClock.uptimeMillis()
+                bursts.removeAll { nowMs - it.bornMs > FocusTokens.HaloLifetimeMs + 60L }
+            }
+            delay(16)
+        }
+    }
+
+    // One rebound + floating "+1" + burst per tap sequence (new tap cancels/restarts).
+    LaunchedEffect(state.fishTapSeq) {
+        if (state.fishTapSeq == 0L) return@LaunchedEffect
+        haptics.fishTap(settings.hapticsEnabled)
+        val enhanced = state.fishComboDisplay >= 5
+        bursts.add(FishBurst(id = ++burstSeq, bornMs = AndroidClock.uptimeMillis(), enhanced = enhanced))
+        while (bursts.size > 14) bursts.removeAt(0)
+
+        rise.snapTo(0f)
+        rise.animateTo(1f, tween(durationMillis = FocusTokens.FishReboundMs, easing = FastOutSlowInEasing))
+
+        rebound.snapTo(1f)
+        if (reduceMotion) {
+            rebound.animateTo(0.96f, tween(FocusTokens.FishReboundReducedMs / 2, easing = LinearEasing))
+            rebound.animateTo(1f, tween(FocusTokens.FishReboundReducedMs / 2, easing = LinearEasing))
+        } else {
+            rebound.animateTo(0.94f, tween(72, easing = FastOutSlowInEasing))
+            rebound.animateTo(1f, tween(FocusTokens.FishReboundMs - 72, easing = FastOutSlowInEasing))
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .focusCardSurface(shape = RoundedCornerShape(FocusTokens.RadiusPanel), opaque = settings.reduceTransparency)
+            .padding(FocusTokens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Count + combo row.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = copy.fishToday(todayTaps),
+                fontSize = FocusTokens.TitleSize,
+                fontWeight = FocusTokens.WeightBold,
+                color = FocusTokens.TextPrimary,
+            )
+            if (combo >= 2) {
+                ComboBadge(text = copy.fishComboFloat(combo), enhanced = combo >= 5)
+            } else {
+                Text(
+                    text = copy.fishTotal(state.stats.totalFishTaps),
+                    fontSize = FocusTokens.MetaSize,
+                    fontWeight = FocusTokens.WeightMedium,
+                    color = FocusTokens.TextMuted,
+                )
+            }
+        }
+
+        // The big interactive fish; the container wraps the scaled fish size so
+        // the 0.8–1.4 scale range never clips or overlaps the controls below.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            val baseSize = 340.dp
+            val fishSize = (baseSize * settings.fishScale.toFloat()).coerceIn(240.dp, 460.dp)
+
+            Box(
+                modifier = Modifier
+                    .size(fishSize)
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, _, zoom, _ ->
+                            if (zoom != 1f) controller.zoomFishScale(zoom)
+                        }
+                    }
+                    .spatialHoverEffect()
+                    .clickable(
+                        role = Role.Button,
+                        onClick = { controller.tapWoodfish() },
+                    )
+                    .semantics {
+                        contentDescription = copy.fishTapDesc(todayTaps)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawFishEffects(bursts, nowMs, reduceMotion)
+                    scale(rebound.value, rebound.value, pivot = center) {
+                        drawWoodfishBody()
+                    }
+                }
+
+                // Floating "+1" rises and fades with each tap.
+                if (state.fishTapSeq > 0L) {
+                    Text(
+                        text = copy.fishPlusOne,
+                        fontSize = FocusTokens.TitleSize,
+                        fontWeight = FocusTokens.WeightBold,
+                        color = FocusTokens.Gold,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .graphicsLayer {
+                                translationY = -risePx * rise.value
+                                alpha = 1f - rise.value
+                            },
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = copy.fishHint,
+            fontSize = FocusTokens.MetaSize,
+            fontWeight = FocusTokens.WeightMedium,
+            color = FocusTokens.TextMuted,
+            textAlign = TextAlign.Center,
+        )
+
+        // Three timbres.
+        FocusSegmented(
+            options = WoodfishTimbre.entries,
+            selected = settings.woodfishTimbre,
+            onSelect = { timbre ->
+                haptics.select(settings.hapticsEnabled)
+                controller.setTimbre(timbre)
+            },
+            label = { timbre ->
+                when (timbre) {
+                    WoodfishTimbre.CLEAR -> copy.timbreClear
+                    WoodfishTimbre.DEEP -> copy.timbreDeep
+                    WoodfishTimbre.BELL -> copy.timbreBell
+                }
+            },
+        )
+
+        // Scale equivalent path: A− / percentage / A+ / slider / [ ].
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+        ) {
+            FocusSquareButton(
+                label = copy.fishScaleMinusDesc,
+                onClick = {
+                    haptics.select(settings.hapticsEnabled)
+                    controller.adjustFishScale(-0.05)
+                },
+            ) {
+                Text("A−", fontSize = FocusTokens.BodySize, fontWeight = FocusTokens.WeightBold, color = FocusTokens.TextPrimary)
+            }
+            Text(
+                text = "${(settings.fishScale * 100).roundToInt()}%",
+                fontSize = FocusTokens.MetaSize,
+                fontWeight = FocusTokens.WeightSemibold,
+                color = FocusTokens.TextSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            FocusSquareButton(
+                label = copy.fishScalePlusDesc,
+                onClick = {
+                    haptics.select(settings.hapticsEnabled)
+                    controller.adjustFishScale(0.05)
+                },
+            ) {
+                Text("A+", fontSize = FocusTokens.BodySize, fontWeight = FocusTokens.WeightBold, color = FocusTokens.TextPrimary)
+            }
+            FocusSlider(
+                value = settings.fishScale.toFloat(),
+                range = FocusRules.FISH_SCALE_MIN.toFloat()..FocusRules.FISH_SCALE_MAX.toFloat(),
+                onValueChange = { controller.setFishScale(it.toDouble()) },
+                keyStep = 0.05f,
+                keyStepLarge = 0.10f,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComboBadge(text: String, enhanced: Boolean) {
+    val scale = remember { Animatable(1f) }
+    LaunchedEffect(text) {
+        scale.snapTo(1.25f)
+        scale.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
+    }
+    Box(
+        modifier = Modifier
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .clip(RoundedCornerShape(FocusTokens.RadiusPill))
+            .background(if (enhanced) FocusTokens.Gold.copy(alpha = 0.28f) else FocusTokens.GoldSoft)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .focusHitTarget(),
+    ) {
+        Text(
+            text = text,
+            fontSize = FocusTokens.BodySize,
+            fontWeight = FocusTokens.WeightBold,
+            color = FocusTokens.WoodDeep,
+        )
+    }
+}
+
+/** Gold expanding ring + 7 light particles per burst; reduced motion = one alpha flash. */
+private fun DrawScope.drawFishEffects(
+    bursts: List<FishBurst>,
+    nowMs: Long,
+    reduceMotion: Boolean,
+) {
+    val c = center
+    val baseR = minOf(size.width, size.height) * 0.30f
+    for (burst in bursts) {
+        val t = ((nowMs - burst.bornMs) / FocusTokens.HaloLifetimeMs.toFloat()).coerceIn(0f, 1f)
+        if (reduceMotion) {
+            drawCircle(
+                color = FocusTokens.Gold.copy(alpha = (1f - t) * 0.35f),
+                radius = baseR * 1.05f,
+                center = c,
+            )
+            continue
+        }
+        val strength = if (burst.enhanced) 1.35f else 1f
+        // Expanding halo ring.
+        val ringRadius = baseR * (0.72f + 0.62f * t) * strength.coerceAtMost(1.25f)
+        drawCircle(
+            brush = Brush.sweepGradient(
+                colors = listOf(FocusTokens.GoldLight, FocusTokens.Gold, FocusTokens.GoldLight),
+                center = c,
+            ),
+            radius = ringRadius,
+            center = c,
+            style = Stroke(width = (7f * (1f - t) + 2f) * (if (burst.enhanced) 1.3f else 1f), cap = StrokeCap.Round),
+            alpha = (1f - t) * 0.85f,
+        )
+        // 7 radiating particles.
+        val particleCount = 7
+        for (i in 0 until particleCount) {
+            val angle = (i.toFloat() / particleCount) * 2f * Math.PI.toFloat() + burst.id * 0.7f
+            val dist = baseR * (0.55f + 1.05f * t) * strength
+            val px = c.x + cos(angle) * dist
+            val py = c.y + sin(angle) * dist
+            val particleRadius = (5.5f * (1f - t) + 1.5f) * (if (burst.enhanced) 1.25f else 1f)
+            drawCircle(
+                color = if (i % 2 == 0) FocusTokens.GoldLight else FocusTokens.Gold,
+                radius = particleRadius,
+                center = Offset(px, py),
+                alpha = (1f - t),
+            )
+        }
+    }
+}
+
+/**
+ * Original warm-wood wooden-fish shape: a rounded wooden drum body with a
+ * vertical wood gradient, grain arcs, a carved mouth slit and a soft highlight.
+ * Drawn in the Canvas coordinate space; the caller applies the rebound scale.
+ */
+private fun DrawScope.drawWoodfishBody() {
+    val w = size.width
+    val h = size.height
+    val cx = w / 2f
+    val cy = h / 2f + h * 0.02f
+    val bodyW = w * 0.86f
+    val bodyH = h * 0.70f
+    val left = cx - bodyW / 2f
+    val top = cy - bodyH / 2f
+    val bodySize = Size(bodyW, bodyH)
+
+    // Warm contact shadow.
+    drawOval(
+        color = Color(0x336E4525),
+        topLeft = Offset(cx - bodyW * 0.46f, top + bodyH * 0.86f),
+        size = Size(bodyW * 0.92f, bodyH * 0.20f),
+    )
+
+    // Main wooden body with the original warm gradient.
+    drawOval(
+        brush = FocusTokens.WoodBrush,
+        topLeft = Offset(left, top),
+        size = bodySize,
+    )
+
+    // Wood grain arcs (dark warm lines, low alpha).
+    val grainColor = FocusTokens.WoodDeep.copy(alpha = 0.28f)
+    for (i in 1..4) {
+        val inset = bodyW * (0.10f + i * 0.075f)
+        drawArc(
+            color = grainColor,
+            startAngle = 205f,
+            sweepAngle = 130f,
+            useCenter = false,
+            topLeft = Offset(left + inset * 0.5f, top + bodyH * (0.10f + i * 0.05f)),
+            size = Size(bodyW - inset, bodyH * (0.80f - i * 0.08f)),
+            style = Stroke(width = w * 0.008f, cap = StrokeCap.Round),
+        )
+    }
+
+    // Upper-left softbox highlight.
+    drawArc(
+        color = Color.White.copy(alpha = 0.50f),
+        startAngle = 205f,
+        sweepAngle = 110f,
+        useCenter = false,
+        topLeft = Offset(left + bodyW * 0.10f, top + bodyH * 0.08f),
+        size = Size(bodyW * 0.80f, bodyH * 0.62f),
+        style = Stroke(width = w * 0.022f, cap = StrokeCap.Round),
+    )
+
+    // Carved mouth slit (the signature muyu opening) with a warm inner edge.
+    val slitY = cy + bodyH * 0.16f
+    val slitStart = Offset(cx - bodyW * 0.30f, slitY)
+    val slitEnd = Offset(cx + bodyW * 0.30f, slitY - bodyH * 0.02f)
+    drawLine(
+        color = FocusTokens.WoodSlit,
+        start = slitStart,
+        end = slitEnd,
+        strokeWidth = w * 0.055f,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = FocusTokens.WoodLight.copy(alpha = 0.55f),
+        start = Offset(slitStart.x, slitStart.y - w * 0.028f),
+        end = Offset(slitEnd.x, slitEnd.y - w * 0.028f),
+        strokeWidth = w * 0.014f,
+        cap = StrokeCap.Round,
+    )
+
+    // Small carved rim around the slit (two short end notches).
+    drawCircle(
+        color = FocusTokens.WoodDeep.copy(alpha = 0.5f),
+        radius = w * 0.020f,
+        center = slitStart,
+    )
+    drawCircle(
+        color = FocusTokens.WoodDeep.copy(alpha = 0.5f),
+        radius = w * 0.020f,
+        center = slitEnd,
+    )
+}

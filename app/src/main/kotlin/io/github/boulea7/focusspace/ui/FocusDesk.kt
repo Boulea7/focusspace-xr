@@ -1,0 +1,764 @@
+package io.github.boulea7.focusspace.ui
+
+import android.os.Bundle
+import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.ButtonDefaults
+import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.IconButton
+import com.pico.spatial.ui.design.Switch
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.filled.Gear
+import com.pico.spatial.ui.design.icons.filled.Grid
+import com.pico.spatial.ui.design.icons.outlined.Check
+import com.pico.spatial.ui.design.windows.Subwindow
+import com.pico.spatial.ui.design.windows.SubwindowPlacement
+import com.pico.spatial.ui.foundation.window.Augment
+import com.pico.spatial.ui.foundation.window.AugmentContentAlignment
+import com.pico.spatial.ui.foundation.geometry.DpOffset3D
+import com.pico.spatial.ui.foundation.geometry.NormalizedPoint3D
+import com.pico.spatial.ui.platform.ViewPoint
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import io.github.boulea7.focusspace.breath.BreathMode
+import io.github.boulea7.focusspace.core.PomodoroStatus
+import io.github.boulea7.focusspace.core.SessionKind
+import io.github.boulea7.focusspace.i18n.FocusStrings
+import io.github.boulea7.focusspace.i18n.FocusStringsBank
+import io.github.boulea7.focusspace.state.FocusController
+import io.github.boulea7.focusspace.state.StageSignal
+import io.github.boulea7.focusspace.tokens.FocusTokens
+import io.github.boulea7.focusspace.tokens.focusGlassSurface
+import io.github.boulea7.focusspace.tokens.focusHitTarget
+
+/**
+ * W1 Focus Desk — the single main console (SPEC §5.2 / §6 IA). Top bar
+ * (brand · stats · language · settings), scrollable configuration / ring /
+ * woodfish / soundscape sections, and a pinned bottom CTA so the primary action
+ * is always reachable at every allowed window size. Hosts the settings
+ * Subwindow, the end-confirm and completion overlays, the Augment capsule and
+ * the global keyboard map (K fish · S stats · G settings · [ ] scale · Esc back).
+ */
+@Composable
+fun FocusDesk(controller: FocusController) {
+    val state by controller.state.collectAsState()
+    val copy = FocusStringsBank.forLocale(state.settings.locale)
+    val haptics = rememberFocusHaptics()
+    val navigator = LocalSpatialNavigator.current
+    val isRtl = false
+    val followPoints = setOf(ViewPoint.Front, if (isRtl) ViewPoint.Right else ViewPoint.Left)
+
+    // Let the Activity back router close the independently hosted W2.
+    DisposableEffect(navigator) {
+        controller.statsCloseAction = {
+            runCatching {
+                navigator.closeWindowContainer(
+                    FocusController.FOCUS_STATS_WINDOW_ID,
+                    FocusController.FOCUS_STATS_WINDOW_ID,
+                )
+            }
+            controller.onStatsClosed()
+        }
+        onDispose { controller.statsCloseAction = null }
+    }
+
+    // Stage transition haptics (audio cues are played by the controller).
+    LaunchedEffect(state.signalSeq) {
+        if (state.signalSeq == 0L) return@LaunchedEffect
+        when (state.signal) {
+            is StageSignal.FocusCompleted -> haptics.success(state.settings.hapticsEnabled)
+            else -> haptics.select(state.settings.hapticsEnabled)
+        }
+    }
+
+    fun openStatsWindow() {
+        haptics.select(state.settings.hapticsEnabled)
+        runCatching {
+            navigator.openWindowContainer(
+                FocusController.FOCUS_STATS_WINDOW_ID,
+                FocusController.FOCUS_STATS_WINDOW_ID,
+                Bundle(),
+            )
+        }
+        controller.onStatsOpened()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onKeyEvent false
+                when (native.keyCode) {
+                    AndroidKeyEvent.KEYCODE_K -> {
+                        controller.tapWoodfish()
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_S -> {
+                        openStatsWindow()
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_G -> {
+                        haptics.select(state.settings.hapticsEnabled)
+                        controller.openSettings()
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_ESCAPE -> {
+                        controller.handleBack()
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_LEFT_BRACKET -> {
+                        controller.adjustFishScale(-0.05)
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_RIGHT_BRACKET -> {
+                        controller.adjustFishScale(0.05)
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_SPACE, AndroidKeyEvent.KEYCODE_ENTER -> {
+                        primaryAction(controller, state, haptics)
+                        true
+                    }
+
+                    else -> false
+                }
+            },
+    ) {
+        // ---- Main glass console ----
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp)
+                .focusGlassSurface(
+                    shape = RoundedCornerShape(FocusTokens.RadiusWindow),
+                    fill = FocusTokens.GlassWindow,
+                    opaque = state.settings.reduceTransparency,
+                )
+                .padding(FocusTokens.WindowPadding),
+            verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+        ) {
+            TopBar(
+                copy = copy,
+                statsOpen = state.statsOpen,
+                langLabel = if (state.settings.locale == io.github.boulea7.focusspace.core.AppLanguage.ZH_CN) {
+                    copy.langLabelEnglish
+                } else {
+                    copy.langLabelChinese
+                },
+                onOpenStats = { openStatsWindow() },
+                onToggleLocale = {
+                    haptics.select(state.settings.hapticsEnabled)
+                    controller.toggleLocale()
+                },
+                onOpenSettings = {
+                    haptics.select(state.settings.hapticsEnabled)
+                    controller.openSettings()
+                },
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+            ) {
+                val recoveryCode = state.recoveryCode
+                if (recoveryCode != null) {
+                    RecoveryBanner(code = recoveryCode, copy = copy, onDismiss = controller::dismissRecoveryBanner)
+                }
+
+                ConfigPanel(copy = copy, state = state, controller = controller, haptics = haptics)
+
+                if (state.coachVisible) {
+                    CoachHint(copy = copy, onDismiss = controller::dismissCoach)
+                }
+
+                TimerSection(copy = copy, state = state, controller = controller, haptics = haptics)
+
+                WoodfishPad(copy = copy, state = state, controller = controller, haptics = haptics)
+
+                SoundscapePanel(copy = copy, state = state, controller = controller, haptics = haptics)
+
+                Text(
+                    text = copy.keyboardHint,
+                    fontSize = FocusTokens.CaptionSize,
+                    fontWeight = FocusTokens.WeightMedium,
+                    color = FocusTokens.TextMuted,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+
+            BottomControlBar(copy = copy, state = state, controller = controller, haptics = haptics)
+        }
+
+        // ---- End-session confirmation card ----
+        if (state.confirmEndOpen) {
+            ConfirmEndOverlay(copy = copy, state = state, controller = controller, haptics = haptics)
+        }
+
+        // ---- Natural completion panel ----
+        if (state.completion != null) {
+            CompletionOverlay(copy = copy, state = state, controller = controller, haptics = haptics)
+        }
+
+        // ---- Settings Subwindow ----
+        if (state.settingsOpen) {
+            Subwindow(
+                followViewpoints = followPoints,
+                placement = SubwindowPlacement.Right,
+                focusable = true,
+            ) {
+                SettingsSubwindowContent(controller = controller, haptics = haptics)
+            }
+        }
+
+        // ---- Augment capsule ----
+        Augment(
+            anchor = NormalizedPoint3D.Bottom,
+            alignment = AugmentContentAlignment.TopCenter,
+            offset = DpOffset3D(x = 0.dp, y = (-20).dp, z = 24.dp),
+            followViewpoints = followPoints,
+            cornerRadius = FocusTokens.RadiusPill,
+            enableMaterialBackground = !state.settings.reduceTransparency,
+        ) {
+            Row(
+                modifier = Modifier
+                    .focusGlassSurface(
+                        shape = RoundedCornerShape(FocusTokens.RadiusPill),
+                        fill = FocusTokens.GlassPill,
+                        opaque = state.settings.reduceTransparency,
+                    )
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
+            ) {
+                Text(
+                    text = capsuleStatus(copy, state),
+                    fontSize = FocusTokens.MetaSize,
+                    fontWeight = FocusTokens.WeightMedium,
+                    color = FocusTokens.TextSecondary,
+                )
+                Button(
+                    onClick = {
+                        haptics.select(state.settings.hapticsEnabled)
+                        controller.toggleLocale()
+                    },
+                    modifier = Modifier.focusHitTarget(),
+                    shape = RoundedCornerShape(FocusTokens.RadiusPill),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FocusTokens.AccentSoft,
+                        contentColor = FocusTokens.AccentPressed,
+                    ),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = if (state.settings.locale == io.github.boulea7.focusspace.core.AppLanguage.ZH_CN) {
+                            copy.langLabelEnglish
+                        } else {
+                            copy.langLabelChinese
+                        },
+                        fontSize = FocusTokens.MetaSize,
+                        fontWeight = FocusTokens.WeightBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun primaryAction(
+    controller: FocusController,
+    state: io.github.boulea7.focusspace.state.FocusUiState,
+    haptics: FocusHaptics,
+) {
+    when (state.frame.status) {
+        PomodoroStatus.READY -> {
+            haptics.commit(state.settings.hapticsEnabled)
+            controller.startFocus()
+        }
+
+        PomodoroStatus.RUNNING -> {
+            haptics.commit(state.settings.hapticsEnabled)
+            controller.pauseFocus()
+        }
+
+        PomodoroStatus.PAUSED -> {
+            haptics.commit(state.settings.hapticsEnabled)
+            controller.resumeFocus()
+        }
+    }
+}
+
+@Composable
+private fun TopBar(
+    copy: FocusStrings,
+    statsOpen: Boolean,
+    langLabel: String,
+    onOpenStats: () -> Unit,
+    onToggleLocale: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+    ) {
+        BrandWoodfishMark(size = 38.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = copy.brandWordmark,
+                fontSize = FocusTokens.TitleSize,
+                fontWeight = FocusTokens.WeightBold,
+                color = FocusTokens.TextPrimary,
+                maxLines = 1,
+            )
+        }
+        Button(
+            onClick = onOpenStats,
+            modifier = Modifier.focusHitTarget(),
+            shape = RoundedCornerShape(FocusTokens.RadiusControl),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = FocusTokens.GlassInput,
+                contentColor = FocusTokens.TextPrimary,
+            ),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(
+                    imageVector = PicoIcons.Filled.Grid,
+                    contentDescription = copy.statsButton,
+                    tint = FocusTokens.TextPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = copy.statsButton,
+                    fontSize = FocusTokens.BodySize,
+                    fontWeight = FocusTokens.WeightSemibold,
+                    color = FocusTokens.TextPrimary,
+                )
+                if (statsOpen) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(FocusTokens.Success),
+                    )
+                }
+            }
+        }
+        Button(
+            onClick = onToggleLocale,
+            modifier = Modifier.focusHitTarget(),
+            shape = RoundedCornerShape(FocusTokens.RadiusControl),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = FocusTokens.Accent,
+                contentColor = FocusTokens.TextOnAccent,
+            ),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        ) {
+            Text(
+                text = langLabel,
+                fontSize = FocusTokens.BodySize,
+                fontWeight = FocusTokens.WeightBold,
+                color = FocusTokens.TextOnAccent,
+            )
+        }
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier
+                .size(FocusTokens.HitMin)
+                .focusHitTarget(),
+            shape = RoundedCornerShape(FocusTokens.RadiusControl),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = FocusTokens.GlassInput,
+                contentColor = FocusTokens.TextPrimary,
+            ),
+        ) {
+            Icon(
+                imageVector = PicoIcons.Filled.Gear,
+                contentDescription = copy.settingsButtonDesc,
+                tint = FocusTokens.TextPrimary,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CoachHint(copy: FocusStrings, onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FocusTokens.RadiusPanel))
+            .background(FocusTokens.AccentSoft)
+            .padding(horizontal = FocusTokens.CardPadding, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+    ) {
+        Text(
+            text = copy.coachText,
+            fontSize = FocusTokens.MetaSize,
+            fontWeight = FocusTokens.WeightMedium,
+            color = FocusTokens.AccentSoftInk,
+            modifier = Modifier.weight(1f),
+        )
+        FocusSecondaryButton(text = copy.coachDismiss, onClick = onDismiss)
+    }
+}
+
+@Composable
+private fun RecoveryBanner(code: String, copy: FocusStrings, onDismiss: () -> Unit) {
+    val corrupt = code == io.github.boulea7.focusspace.core.FocusLogStore.HINT_CORRUPT
+    val bg = if (corrupt) FocusTokens.DangerSoft else FocusTokens.SuccessSoft
+    val ink = if (corrupt) FocusTokens.DangerInk else FocusTokens.SuccessInk
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FocusTokens.RadiusPanel))
+            .background(bg)
+            .padding(horizontal = FocusTokens.CardPadding, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+    ) {
+        Text(
+            text = if (corrupt) copy.bannerCorrupt else copy.bannerRestored,
+            fontSize = FocusTokens.MetaSize,
+            fontWeight = FocusTokens.WeightMedium,
+            color = ink,
+            modifier = Modifier.weight(1f),
+        )
+        FocusSecondaryButton(text = copy.bannerDismiss, onClick = onDismiss)
+    }
+}
+
+@Composable
+private fun TimerSection(
+    copy: FocusStrings,
+    state: io.github.boulea7.focusspace.state.FocusUiState,
+    controller: FocusController,
+    haptics: FocusHaptics,
+) {
+    val settings = state.settings
+    val isBreak = state.frame.kind != null && state.frame.kind != SessionKind.FOCUS
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusGlassSurface(
+                shape = RoundedCornerShape(FocusTokens.RadiusPanel),
+                fill = FocusTokens.GlassCard,
+                opaque = settings.reduceTransparency,
+                elevation = FocusTokens.ShadowCardElevation,
+            )
+            .padding(FocusTokens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().height(286.dp)) {
+            TimerRing(copy = copy, state = state, modifier = Modifier.fillMaxSize())
+        }
+        if (isBreak) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+            ) {
+                Switch(
+                    checked = state.breathActive,
+                    onCheckedChange = { active ->
+                        haptics.select(settings.hapticsEnabled)
+                        controller.setBreathActive(active)
+                    },
+                    modifier = Modifier
+                        .focusHitTarget()
+                        .semantics { contentDescription = copy.breathToggleDesc },
+                )
+                Text(
+                    text = copy.breathTitle,
+                    fontSize = FocusTokens.BodySize,
+                    fontWeight = FocusTokens.WeightSemibold,
+                    color = FocusTokens.TextPrimary,
+                )
+            }
+            FocusSegmented(
+                options = BreathMode.entries,
+                selected = settings.breathMode(),
+                onSelect = { mode ->
+                    haptics.select(settings.hapticsEnabled)
+                    controller.setBreathMode(mode.id)
+                },
+                label = { mode ->
+                    when (mode) {
+                        BreathMode.BOX -> copy.breathModeBox
+                        BreathMode.FOUR_SEVEN_EIGHT -> copy.breathMode478
+                        BreathMode.RESONANT -> copy.breathModeResonant
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomControlBar(
+    copy: FocusStrings,
+    state: io.github.boulea7.focusspace.state.FocusUiState,
+    controller: FocusController,
+    haptics: FocusHaptics,
+) {
+    val status = state.frame.status
+    val kind = state.frame.kind
+    val hapticsOn = state.settings.hapticsEnabled
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
+    ) {
+        FocusPrimaryButton(
+            text = when (status) {
+                PomodoroStatus.READY -> copy.startButton
+                PomodoroStatus.RUNNING -> copy.pauseButton
+                PomodoroStatus.PAUSED -> copy.resumeButton
+            },
+            onClick = { primaryAction(controller, state, haptics) },
+            modifier = Modifier.weight(2f),
+        )
+        when {
+            kind == SessionKind.FOCUS && status != PomodoroStatus.READY -> {
+                FocusSecondaryButton(
+                    text = copy.endButton,
+                    onClick = {
+                        haptics.select(hapticsOn)
+                        controller.requestEndConfirm()
+                    },
+                    containerColor = FocusTokens.DangerSoft,
+                    contentColor = FocusTokens.DangerInk,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            kind != null && kind != SessionKind.FOCUS -> {
+                FocusSecondaryButton(
+                    text = copy.skipBreakButton,
+                    onClick = {
+                        haptics.select(hapticsOn)
+                        controller.skipBreak()
+                    },
+                    containerColor = FocusTokens.DangerSoft,
+                    contentColor = FocusTokens.DangerInk,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            else -> {
+                FocusSecondaryButton(
+                    text = copy.endButton,
+                    onClick = { },
+                    enabled = false,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmEndOverlay(
+    copy: FocusStrings,
+    state: io.github.boulea7.focusspace.state.FocusUiState,
+    controller: FocusController,
+    haptics: FocusHaptics,
+) {
+    val activeSeconds = (state.frame.activeElapsedMs / 1000L).toInt()
+    val minutes = activeSeconds / 60
+    val seconds = activeSeconds % 60
+    OverlayScrim(onDismiss = { controller.cancelEndConfirm() }) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth(0.86f)
+                .focusGlassSurface(
+                    shape = RoundedCornerShape(FocusTokens.RadiusWindow),
+                    fill = FocusTokens.GlassWindowStrong,
+                    opaque = state.settings.reduceTransparency,
+                )
+                .padding(FocusTokens.WindowPadding),
+            verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
+        ) {
+            Text(
+                text = copy.endConfirmTitle,
+                fontSize = FocusTokens.TitleSize,
+                fontWeight = FocusTokens.WeightBold,
+                color = FocusTokens.TextPrimary,
+            )
+            Text(
+                text = copy.endConfirmBody(minutes, seconds),
+                fontSize = FocusTokens.BodySize,
+                fontWeight = FocusTokens.WeightMedium,
+                color = FocusTokens.TextSecondary,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(FocusTokens.DestructiveGap),
+            ) {
+                FocusPrimaryButton(
+                    text = copy.continueFocusButton,
+                    onClick = {
+                        haptics.commit(state.settings.hapticsEnabled)
+                        controller.cancelEndConfirm()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                FocusDangerButton(
+                    text = copy.endAndRecordButton,
+                    onClick = {
+                        haptics.destructive(state.settings.hapticsEnabled)
+                        controller.confirmEndEarly()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompletionOverlay(
+    copy: FocusStrings,
+    state: io.github.boulea7.focusspace.state.FocusUiState,
+    controller: FocusController,
+    haptics: FocusHaptics,
+) {
+    val session = state.completion ?: return
+    OverlayScrim(onDismiss = { controller.dismissCompletion() }) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth(0.86f)
+                .focusGlassSurface(
+                    shape = RoundedCornerShape(FocusTokens.RadiusWindow),
+                    fill = FocusTokens.GlassWindowStrong,
+                    opaque = state.settings.reduceTransparency,
+                )
+                .padding(FocusTokens.WindowPadding),
+            verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(FocusTokens.SuccessSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = PicoIcons.Outlined.Check,
+                    contentDescription = null,
+                    tint = FocusTokens.SuccessInk,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+            Text(
+                text = copy.focusCompleteTitle,
+                fontSize = FocusTokens.DisplaySize,
+                fontWeight = FocusTokens.WeightBold,
+                color = FocusTokens.TextPrimary,
+            )
+            Text(
+                text = copy.focusCompleteBody(session.plannedMinutes, session.roundIndex),
+                fontSize = FocusTokens.BodySize,
+                fontWeight = FocusTokens.WeightMedium,
+                color = FocusTokens.TextSecondary,
+            )
+            FocusPrimaryButton(
+                text = copy.completionAck,
+                onClick = {
+                    haptics.select(state.settings.hapticsEnabled)
+                    controller.dismissCompletion()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverlayScrim(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x403A3226))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+private fun capsuleStatus(
+    copy: FocusStrings,
+    state: io.github.boulea7.focusspace.state.FocusUiState,
+): String {
+    val frame = state.frame
+    val settings = state.settings
+    val presetLabel = when (settings.focusPresetId) {
+        io.github.boulea7.focusspace.core.FocusPreset.PRESET_25_5.id -> copy.preset25
+        io.github.boulea7.focusspace.core.FocusPreset.PRESET_50_10.id -> copy.preset50
+        else -> "${settings.customFocusMin}/${settings.customShortMin}"
+    }
+    return when (frame.status) {
+        PomodoroStatus.READY -> copy.capsuleReady(presetLabel)
+        PomodoroStatus.PAUSED -> copy.capsulePaused(
+            frame.label,
+            state.stats.todayTomatoes,
+            state.stats.todayFishTaps,
+        )
+
+        PomodoroStatus.RUNNING -> when (frame.kind) {
+            SessionKind.FOCUS -> copy.capsuleFocus(
+                frame.label,
+                state.stats.todayTomatoes,
+                state.stats.todayFishTaps,
+            )
+
+            else -> copy.capsuleBreak(phaseLabel(copy, state), frame.label)
+        }
+    }
+}

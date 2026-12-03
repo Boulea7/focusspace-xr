@@ -1,0 +1,394 @@
+package io.github.boulea7.focusspace.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.onKeyEvent
+import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.ButtonDefaults
+import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.IconButton
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
+import com.pico.spatial.ui.design.icons.outlined.ArrowRight
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import io.github.boulea7.focusspace.core.AppLanguage
+import io.github.boulea7.focusspace.core.DateKeys
+import io.github.boulea7.focusspace.core.FocusStats
+import io.github.boulea7.focusspace.core.FocusSession
+import io.github.boulea7.focusspace.core.SessionKind
+import io.github.boulea7.focusspace.i18n.FocusStrings
+import io.github.boulea7.focusspace.i18n.FocusStringsBank
+import io.github.boulea7.focusspace.state.FocusController
+import io.github.boulea7.focusspace.tokens.FocusTokens
+import io.github.boulea7.focusspace.tokens.focusGlassSurface
+import io.github.boulea7.focusspace.tokens.focusHitTarget
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * W2 independent statistics window (SPEC §5.9 / §6, id
+ * [FocusController.FOCUS_STATS_WINDOW_ID]). It is read-only over the same
+ * [FocusController.state] as W1: four big numbers, the 7-day chart, the
+ * navigable month calendar and the latest 20 records all refresh in the same
+ * recomposition. Month paging never goes beyond the current month; Esc / B is
+ * routed through the controller back stack (which closes this window).
+ */
+@Composable
+fun StatsWindowContent(controller: FocusController) {
+    val state by controller.state.collectAsState()
+    val copy = FocusStringsBank.forLocale(state.settings.locale)
+    val navigator = LocalSpatialNavigator.current
+    val today = state.stats.today
+
+    var viewedYear by remember { mutableIntStateOf(today.year) }
+    var viewedMonth by remember { mutableIntStateOf(today.monthValue) }
+    val canGoNext = viewedYear < today.year ||
+        (viewedYear == today.year && viewedMonth < today.monthValue)
+
+    val calendar = remember(viewedYear, viewedMonth, state.log.sessions, today) {
+        FocusStats.monthGrid(viewedYear, viewedMonth, state.log.sessions, today)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { controller.onStatsClosed() }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(12.dp)
+            .onKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                if (native.action == AndroidKeyEvent.ACTION_DOWN &&
+                    native.keyCode == AndroidKeyEvent.KEYCODE_ESCAPE
+                ) {
+                    controller.handleBack()
+                    true
+                } else {
+                    false
+                }
+            },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .focusGlassSurface(
+                    shape = RoundedCornerShape(FocusTokens.RadiusWindow),
+                    fill = FocusTokens.GlassWindow,
+                    opaque = state.settings.reduceTransparency,
+                )
+                .padding(FocusTokens.WindowPadding),
+            verticalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = copy.statsTitle,
+                        fontSize = FocusTokens.DisplaySize,
+                        fontWeight = FocusTokens.WeightBold,
+                        color = FocusTokens.TextPrimary,
+                    )
+                    Text(
+                        text = copy.statsSubtitle,
+                        fontSize = FocusTokens.MetaSize,
+                        fontWeight = FocusTokens.WeightMedium,
+                        color = FocusTokens.TextMuted,
+                    )
+                }
+                FocusSecondaryButton(
+                    text = copy.closeWindow,
+                    onClick = {
+                        runCatching {
+                            navigator.closeWindowContainer(
+                                FocusController.FOCUS_STATS_WINDOW_ID,
+                                FocusController.FOCUS_STATS_WINDOW_ID,
+                            )
+                        }
+                        controller.onStatsClosed()
+                    },
+                )
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
+            ) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+                    ) {
+                        StatTile(copy.statTodayMinutes, state.stats.todayMinutes.toString(), FocusTokens.AccentPressed, Modifier.weight(1f))
+                        StatTile(copy.statTodayTomatoes, state.stats.todayTomatoes.toString(), FocusTokens.SuccessInk, Modifier.weight(1f))
+                        StatTile(copy.statStreak, state.stats.streak.toString(), FocusTokens.WoodDark, Modifier.weight(1f))
+                        StatTile(copy.statTodayFish, state.stats.todayFishTaps.toString(), FocusTokens.DangerInk, Modifier.weight(1f))
+                    }
+                }
+
+                item {
+                    FocusSectionCard(title = copy.weekTitle, opaque = state.settings.reduceTransparency) {
+                        WeekBarChart(week = state.stats.week, today = today, copy = copy)
+                    }
+                }
+
+                item {
+                    FocusSectionCard(
+                        title = copy.calendarTitle,
+                        opaque = state.settings.reduceTransparency,
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                MonthNavButton(
+                                    icon = PicoIcons.Outlined.ArrowLeft,
+                                    desc = copy.monthPrevDesc,
+                                    enabled = true,
+                                    onClick = {
+                                        if (viewedMonth == 1) {
+                                            viewedMonth = 12
+                                            viewedYear -= 1
+                                        } else {
+                                            viewedMonth -= 1
+                                        }
+                                    },
+                                )
+                                Text(
+                                    text = copy.monthLabel(viewedYear, viewedMonth),
+                                    fontSize = FocusTokens.BodySize,
+                                    fontWeight = FocusTokens.WeightSemibold,
+                                    color = FocusTokens.TextPrimary,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                )
+                                MonthNavButton(
+                                    icon = PicoIcons.Outlined.ArrowRight,
+                                    desc = copy.monthNextDesc,
+                                    enabled = canGoNext,
+                                    onClick = {
+                                        if (viewedMonth == 12) {
+                                            viewedMonth = 1
+                                            viewedYear += 1
+                                        } else {
+                                            viewedMonth += 1
+                                        }
+                                    },
+                                )
+                            }
+                        },
+                    ) {
+                        MonthCalendar(calendar = calendar, today = today, copy = copy)
+                    }
+                }
+
+                item {
+                    Text(
+                        text = copy.recentTitle,
+                        fontSize = FocusTokens.TitleSmSize,
+                        fontWeight = FocusTokens.WeightSemibold,
+                        color = FocusTokens.TextPrimary,
+                    )
+                }
+
+                if (state.stats.recent.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(FocusTokens.RadiusPanel))
+                                .background(FocusTokens.GlassCard)
+                                .padding(FocusTokens.CardPadding),
+                        ) {
+                            Text(
+                                text = copy.emptyStats,
+                                fontSize = FocusTokens.BodySize,
+                                fontWeight = FocusTokens.WeightMedium,
+                                color = FocusTokens.TextSecondary,
+                            )
+                        }
+                    }
+                } else {
+                    items(state.stats.recent, key = { it.id }) { session ->
+                        RecordRow(
+                            session = session,
+                            copy = copy,
+                            locale = state.settings.locale,
+                            today = today,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(FocusTokens.RadiusPanel))
+            .background(FocusTokens.GlassCard)
+            .padding(vertical = FocusTokens.CardPadding, horizontal = FocusTokens.Space2),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(FocusTokens.Space2),
+    ) {
+        Text(
+            text = value,
+            fontSize = FocusTokens.DisplaySize,
+            fontWeight = FocusTokens.WeightBold,
+            color = valueColor,
+        )
+        Text(
+            text = label,
+            fontSize = FocusTokens.CaptionSize,
+            fontWeight = FocusTokens.WeightMedium,
+            color = FocusTokens.TextSecondary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun MonthNavButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    desc: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(FocusTokens.HitMin)
+            .focusHitTarget()
+            .semantics { contentDescription = desc },
+        shape = RoundedCornerShape(FocusTokens.RadiusControl),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = FocusTokens.GlassInput,
+            contentColor = FocusTokens.TextPrimary,
+        ),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = FocusTokens.TextPrimary, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun RecordRow(
+    session: FocusSession,
+    copy: FocusStrings,
+    locale: AppLanguage,
+    today: java.time.LocalDate,
+) {
+    val description = when (session.kind) {
+        SessionKind.FOCUS -> copy.recordFocus(session.plannedMinutes)
+        SessionKind.SHORT_BREAK -> copy.recordShortBreak(session.plannedMinutes)
+        SessionKind.LONG_BREAK -> copy.recordLongBreak(session.plannedMinutes)
+    }
+    val tag: String
+    val tagColor: androidx.compose.ui.graphics.Color
+    val tagBg: androidx.compose.ui.graphics.Color
+    when {
+        session.kind == SessionKind.FOCUS && session.completed -> {
+            tag = copy.recordCompletedTag; tagColor = FocusTokens.SuccessInk; tagBg = FocusTokens.SuccessSoft
+        }
+        session.kind == SessionKind.FOCUS && !session.completed -> {
+            tag = copy.recordEarlyTag; tagColor = FocusTokens.DangerInk; tagBg = FocusTokens.DangerSoft
+        }
+        session.kind != SessionKind.FOCUS && !session.completed -> {
+            tag = copy.recordSkippedTag; tagColor = FocusTokens.TextSecondary; tagBg = FocusTokens.Track
+        }
+        else -> {
+            tag = copy.recordCompletedTag; tagColor = FocusTokens.SuccessInk; tagBg = FocusTokens.SuccessSoft
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FocusTokens.RadiusRow))
+            .background(FocusTokens.GlassCard)
+            .padding(horizontal = FocusTokens.CardPadding, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(tagColor),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = formatRecordDate(session.date, copy, locale, today),
+                fontSize = FocusTokens.CaptionSize,
+                fontWeight = FocusTokens.WeightMedium,
+                color = FocusTokens.TextMuted,
+            )
+            Text(
+                text = description,
+                fontSize = FocusTokens.BodySize,
+                fontWeight = FocusTokens.WeightMedium,
+                color = FocusTokens.TextPrimary,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(FocusTokens.RadiusPill))
+                .background(tagBg)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = tag,
+                fontSize = FocusTokens.CaptionSize,
+                fontWeight = FocusTokens.WeightSemibold,
+                color = tagColor,
+            )
+        }
+    }
+}
+
+private fun formatRecordDate(
+    dateKey: String,
+    copy: FocusStrings,
+    locale: AppLanguage,
+    today: java.time.LocalDate,
+): String {
+    val date = DateKeys.parseDayKey(dateKey) ?: return dateKey
+    return when {
+        date == today -> copy.recordToday
+        date == today.minusDays(1) -> copy.recordYesterday
+        locale == AppLanguage.ZH_CN ->
+            date.format(DateTimeFormatter.ofPattern(copy.datePatternShort, Locale.CHINA))
+        else ->
+            date.format(DateTimeFormatter.ofPattern(copy.datePatternShort, Locale.US))
+    }
+}
