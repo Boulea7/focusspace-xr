@@ -9,13 +9,16 @@ bundled SIL-OFL Noto Sans SC):
   store/detail-1.jpg                required detail image, exact 2560x1440 JPG <= 5 MiB
   store/square-poster-1024.jpg      Space Program square poster, 1024x1024 JPG <= 5 MiB
 
-Pass a real headset screenshot with --screenshot (any size; cover-fitted into the
-glass frame). Without --screenshot the script renders a FocusSpace-branded mock of
-the W1 focus desk (timer ring + original warm-wood woodfish + five-track
-soundscape) and the W2 statistics window (four tiles, 7-day chart, month
-calendar, recent records). The mock is a script-rendered brand placeholder;
-replace detail-1.jpg (and add detail-2..7) with real Space Pro captures before
-final submission.
+Pass a real headset screenshot with --screenshot (any size). The glass frame is
+aspect-matched to the capture (``aspect_fit_box``) before the rounded mask is
+painted, so the screenshot is scaled at its full ratio and every interface edge
+- the app title bar and the bottom action buttons - stays visible; the final
+cover fit then crops nothing meaningful. Without --screenshot the script renders
+a FocusSpace-branded mock of the W1 focus desk (timer ring + original warm-wood
+woodfish + five-track soundscape) and the W2 statistics window (four tiles,
+7-day chart, month calendar, recent records). The mock is a script-rendered
+brand placeholder; the shipped store art is generated from the real JVM-rendered
+Compose frames under store/screens/.
 
 Requirements: Pillow. Run with the project venv, e.g.
   .venv/bin/python -I tools/make_poster.py \
@@ -251,6 +254,31 @@ def cover_fit(image: Image.Image, box_w: int, box_h: int) -> Image.Image:
     left = (new_w - box_w) // 2
     top = (new_h - box_h) // 2
     return resized.crop((left, top, left + box_w, top + box_h))
+
+
+def aspect_fit_box(
+    area: tuple[int, int, int, int], image_size: tuple[int, int]
+) -> tuple[int, int, int, int]:
+    """Largest box inside ``area`` with the same aspect ratio as the image.
+
+    Real Compose captures are ~16:9 (the stats frame is portrait). Matching the
+    frame to the capture means ``rounded_frame``'s cover fit does not crop the
+    interface edges (title bar, bottom action rail).
+    """
+    ax0, ay0, ax1, ay1 = area
+    aw, ah = ax1 - ax0, ay1 - ay0
+    iw, ih = image_size
+    image_ar = iw / max(1, ih)
+    area_ar = aw / max(1, ah)
+    if area_ar > image_ar:
+        fh = ah
+        fw = round(fh * image_ar)
+    else:
+        fw = aw
+        fh = round(fw / image_ar)
+    x0 = ax0 + (aw - fw) // 2
+    y0 = ay0 + (ah - fh) // 2
+    return (x0, y0, x0 + fw, y0 + fh)
 
 
 def rounded_frame(
@@ -607,11 +635,18 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
            "github.com/Boulea7/focusspace-xr  ·  离线运行 · 无账号 · 不申请网络权限",
            font=font_footer, fill=INK_MUTED)
 
-    # Right-side glass frame with screenshot/mock.
-    frame_box = (1230, 300, 2420, 1080)
+    # Right-side glass frame with screenshot/mock. The frame is aspect-matched
+    # to a real capture so the full interface (title bar + bottom actions) is
+    # scaled in at its native ratio without cropping any edge.
+    frame_area = (1230, 300, 2420, 1080)
+    frame_box = (
+        aspect_fit_box(frame_area, screenshot.size)
+        if screenshot is not None
+        else frame_area
+    )
     decorative_rings(canvas, (1180, 240, 2470, 1140))
     shot = screenshot if screenshot is not None else render_focusspace_mock(
-        frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
+        frame_area[2] - frame_area[0], frame_area[3] - frame_area[1], font_path
     )
     rounded_frame(canvas, shot, frame_box, radius=44)
 
@@ -636,9 +671,17 @@ def make_detail(screenshot: Image.Image | None, font_path: Path | None,
     d.text((110, 70), caption_zh, font=font_cap, fill=INK)
     d.text((114, 196), caption_en, font=font_cap_en, fill=ACCENT)
 
-    frame_box = (80, 290, 2480, 1360)
+    # Aspect-match the frame to the capture: the 16:9 headset screen goes into
+    # the wide detail area at full ratio instead of being cover-cropped, which
+    # would cut the app title bar and the bottom action buttons.
+    frame_area = (80, 290, 2480, 1360)
+    frame_box = (
+        aspect_fit_box(frame_area, screenshot.size)
+        if screenshot is not None
+        else frame_area
+    )
     shot = screenshot if screenshot is not None else render_focusspace_mock(
-        frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
+        frame_area[2] - frame_area[0], frame_area[3] - frame_area[1], font_path
     )
     rounded_frame(canvas, shot, frame_box, radius=40)
     return canvas.convert("RGB")
@@ -739,12 +782,18 @@ def main(argv: list[str] | None = None) -> int:
             size_ok = check.size == expected_size
         size_ok = size_ok and nbytes <= MAX_JPG_BYTES
         ok = ok and size_ok
-        print(f"[{'ok' if size_ok else 'FAIL'}] {path.relative_to(root)} "
+        try:
+            shown_path: Path | str = path.relative_to(root)
+        except ValueError:
+            # --out-dir may point outside the repository (e.g. a temp dir).
+            shown_path = path
+        print(f"[{'ok' if size_ok else 'FAIL'}] {shown_path} "
               f"{expected_size[0]}x{expected_size[1]} JPEG {nbytes // 1024} KiB (limit 5 MiB)")
     if not ok:
         print("ERROR: poster pipeline verification failed.", file=sys.stderr)
         return 1
-    print("Poster pipeline complete. Replace detail-1.jpg with a real Space Pro capture before submission.")
+    print("Poster pipeline complete: poster/detail frame the real screenshot at "
+          "its full aspect ratio (no interface-edge crop); square uses the brand icon.")
     return 0
 
 
