@@ -1,47 +1,43 @@
 #!/usr/bin/env python3
-"""VibeLab Starter store-material pipeline.
+# -*- coding: utf-8 -*-
+"""FocusSpace store-material pipeline (PICO Vibe Lab / Space Program).
 
-Produces the PICO Vibe Lab / Space Program marketing images from a screenshot and
-the bundled SIL-OFL Noto Sans SC font (no network, no Node):
+Produces the three required marketing images from one run (no network, no Node,
+bundled SIL-OFL Noto Sans SC):
 
   store/poster-2560x1440.jpg        required wide poster, exact 2560x1440 JPG <= 5 MiB
   store/detail-1.jpg                required detail image, exact 2560x1440 JPG <= 5 MiB
   store/square-poster-1024.jpg      Space Program square poster, 1024x1024 JPG <= 5 MiB
 
-Pass a real headset screenshot with --screenshot (any size; it is cover-fitted into
-the glass frame). Without --screenshot the script renders a clean mock of the Hello
-Space two-window UI so the committed template ships spec-valid placeholder material;
-replace it with a real capture before your own submission.
+Pass a real headset screenshot with --screenshot (any size; cover-fitted into the
+glass frame). Without --screenshot the script renders a FocusSpace-branded mock of
+the W1 focus desk (timer ring + original warm-wood woodfish + five-track
+soundscape) and the W2 statistics window (four tiles, 7-day chart, month
+calendar, recent records). The mock is a script-rendered brand placeholder;
+replace detail-1.jpg (and add detail-2..7) with real Space Pro captures before
+final submission.
 
-Requirements: Pillow. Install into a virtualenv (recommended on Homebrew/uv
-Python, which is PEP 668 externally managed):
-``python3 -m venv .venv && .venv/bin/pip install pillow`` then run with
-``.venv/bin/python tools/make_poster.py``; or ``python3 -m pip install --user pillow``
-on a Python that allows user installs.
-
-Examples:
-  python3 tools/make_poster.py
-  python3 tools/make_poster.py --screenshot store/source/hello-space-capture.png \
-      --title "我的空间应用" --title-en "My Spatial App"
+Requirements: Pillow. Run with the project venv, e.g.
+  .venv/bin/python -I tools/make_poster.py \
+      --title "专注舱" --title-en "FocusSpace" \
+      --subtitle "番茄钟 + 五轨白噪音 + 原创电子木鱼，空间专注舱"
 """
 
 from __future__ import annotations
 
 import argparse
 import io
+import math
 import sys
 from pathlib import Path
 
 try:
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
-except ImportError:  # pragma: no cover
+except ImportError:  # pragma: no cover - helpful message for creators
     sys.stderr.write(
         "ERROR: Pillow is required by tools/make_poster.py.\n"
-        "Recommended (works on Homebrew/uv/PEP 668 Python):\n"
-        "  python3 -m venv .venv && .venv/bin/pip install pillow\n"
-        "  .venv/bin/python tools/make_poster.py\n"
-        "Or with uv:  uv venv && uv pip install pillow && uv run python tools/make_poster.py\n"
-        "On a non-externally-managed Python you may also use:  python3 -m pip install --user pillow\n"
+        "Recommended: python3 -m venv .venv && .venv/bin/pip install pillow\n"
+        "then run .venv/bin/python -I tools/make_poster.py\n"
     )
     raise SystemExit(2)
 
@@ -49,15 +45,29 @@ W, H = 2560, 1440
 SQUARE = 1024
 MAX_JPG_BYTES = 5 * 1024 * 1024
 
-INK = (31, 36, 48)
-INK_SECONDARY = (74, 81, 96)
-INK_MUTED = (102, 112, 127)
-ACCENT = (46, 91, 255)
-ACCENT_DEEP = (31, 71, 214)
+# FocusSpace tokens (warm ink / focus blue / warm wood / semantic).
+INK = (35, 32, 26)          # TextPrimary #23201A
+INK_SECONDARY = (76, 70, 60)  # TextSecondary #4C463C
+INK_MUTED = (107, 99, 84)    # TextMuted #6B6354
+ACCENT = (46, 91, 255)       # #2E5BFF
+ACCENT_DEEP = (31, 71, 214)  # #1F47D6
+ACCENT_SOFT = (232, 238, 255)
 WHITE = (255, 255, 255)
-BG_TOP = (255, 255, 255)
-BG_BOTTOM = (233, 240, 255)
-GLASS = (255, 255, 255)
+BG_TOP = (252, 250, 245)    # warm milk white
+BG_BOTTOM = (233, 240, 255)  # pale focus blue
+GLASS = (255, 253, 248)
+HAIRLINE = (226, 220, 208)
+WOOD_LIGHT = (217, 160, 102)
+WOOD_MAIN = (201, 138, 75)
+WOOD_DARK = (143, 94, 51)
+WOOD_DEEP = (110, 69, 37)
+WOOD_SLIT = (94, 58, 30)
+GOLD = (232, 169, 78)
+SUCCESS_INK = (47, 107, 69)
+SUCCESS_SOFT = (227, 242, 232)
+DANGER_INK = (150, 57, 47)
+DANGER_SOFT = (247, 231, 227)
+TRACK = (214, 216, 224)
 
 
 # --------------------------------------------------------------------------- #
@@ -97,6 +107,18 @@ def load_font(size: int, weight: int = 700, font_path: Path | None = None) -> Im
 def text_width(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont) -> float:
     box = draw.textbbox((0, 0), text, font=font)
     return box[2] - box[0]
+
+
+def draw_centered(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.ImageFont,
+    cx: float,
+    top_y: float,
+    fill: tuple[int, int, int],
+) -> None:
+    w = text_width(draw, text, font)
+    draw.text((cx - w / 2, top_y), text, font=font, fill=fill)
 
 
 def _tokenize(text: str) -> list[tuple[str, str]]:
@@ -201,9 +223,11 @@ def add_glows(canvas: Image.Image) -> None:
     w, h = canvas.size
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    d.ellipse((-w * 0.18, -h * 0.28, w * 0.5, h * 0.55), fill=ACCENT + (38,))
-    d.ellipse((w * 0.62, h * 0.55, w * 1.2, h * 1.25), fill=(124, 108, 255, 40))
-    d.ellipse((w * 0.35, -h * 0.2, w * 0.9, h * 0.35), fill=(120, 190, 255, 30))
+    d.ellipse((-w * 0.18, -h * 0.28, w * 0.5, h * 0.55), fill=ACCENT + (34,))
+    d.ellipse((w * 0.62, h * 0.55, w * 1.2, h * 1.25), fill=(124, 108, 255, 36))
+    # Warm wood-gold glow tying the poster to the wooden-fish hero.
+    d.ellipse((w * 0.30, h * 0.42, w * 0.82, h * 1.15), fill=GOLD + (30,))
+    d.ellipse((w * 0.35, -h * 0.2, w * 0.9, h * 0.35), fill=(120, 190, 255, 28))
     layer = layer.filter(ImageFilter.GaussianBlur(120))
     canvas.alpha_composite(layer)
 
@@ -258,98 +282,277 @@ def rounded_frame(
 
 
 # --------------------------------------------------------------------------- #
-# Built-in mock of the Hello Space two-window UI (placeholder screenshot)
+# FocusSpace-branded UI mock (W1 desk + W2 stats)
 # --------------------------------------------------------------------------- #
 
-def render_mock_screenshot(w: int, h: int, font_path: Path | None = None) -> Image.Image:
-    """Clean side-by-side mock of the Hello Space main window + second window."""
-    img = gradient_bg((w, h), (252, 253, 255), (238, 244, 255)).convert("RGBA")
-    d = ImageDraw.Draw(img)
-    s = h / 900.0  # proportional scale against the reference 900 px height
+def _paste_ellipse_gradient(
+    canvas: Image.Image,
+    box: tuple[int, int, int, int],
+    top: tuple[int, int, int],
+    bottom: tuple[int, int, int],
+) -> None:
+    x0, y0, x1, y1 = box
+    w, h = max(1, x1 - x0), max(1, y1 - y0)
+    grad = gradient_bg((w, h), top, bottom).convert("RGBA")
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, w, h), fill=255)
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    layer.paste(grad, (0, 0), mask)
+    canvas.alpha_composite(layer, (x0, y0))
 
-    def f(size: int, weight: int = 700) -> ImageFont.FreeTypeFont:
-        return load_font(max(12, int(size * s)), weight, font_path)
 
-    p = int(42 * s)
-
-    def card(box: tuple[int, int, int, int], radius: int, fill=(255, 255, 255, 252),
-             outline=(214, 226, 250, 255), width: int = 2) -> None:
-        # Soft shadow.
-        sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        sd = ImageDraw.Draw(sh)
-        sd.rounded_rectangle(
-            (box[0], box[1] + int(18 * s), box[2], box[3] + int(18 * s)),
-            radius=radius, fill=(31, 36, 48, 70),
+def _draw_woodfish(
+    canvas: Image.Image,
+    cx: float,
+    cy: float,
+    w: float,
+    h: float,
+    s: float,
+) -> None:
+    """Compact original warm-wood fish matching the in-app Canvas mark."""
+    x0, y0 = cx - w / 2, cy - h / 2
+    _paste_ellipse_gradient(canvas, (int(x0), int(y0), int(x0 + w), int(y0 + h)), WOOD_LIGHT, WOOD_DARK)
+    layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    # Grain arcs.
+    for i in range(1, 5):
+        inset = w * (0.10 + i * 0.075)
+        abox = (
+            x0 + inset * 0.5,
+            y0 + h * (0.10 + i * 0.05),
+            x0 + inset * 0.5 + w - inset,
+            y0 + h * (0.10 + i * 0.05) + h * (0.80 - i * 0.08),
         )
-        sh = sh.filter(ImageFilter.GaussianBlur(int(22 * s)))
-        img.alpha_composite(sh)
-        d.rounded_rectangle(box, radius=radius, fill=fill,
-                            outline=outline, width=max(1, int(width * s)))
-
-    # ---- Main window (left, ~64% width) ----
-    main_box = (p, p, int(w * 0.635), h - p)
-    mx0, my0, mx1, my1 = main_box
-    card(main_box, int(34 * s))
-
-    # Chrome dots + title.
-    dot_y = my0 + int(36 * s)
-    for i, color in enumerate(((255, 95, 86), (255, 189, 46), (39, 201, 63))):
-        dx = mx0 + int(36 * s) + i * int(42 * s)
-        dr = int(11 * s)
-        d.ellipse((dx - dr, dot_y - dr, dx + dr, dot_y + dr), fill=color)
-    d.text((mx0 + int(180 * s), dot_y - int(19 * s)),
-           "Hello Space · 你好，空间", font=f(26, 600), fill=INK_MUTED)
-
-    inner_x = mx0 + int(44 * s)
-    inner_w = mx1 - mx0 - int(88 * s)
-    cy = my0 + int(128 * s)
-    d.text((inner_x, cy), "你好，空间", font=f(82, 700), fill=INK)
-    cy += int(108 * s)
-    cy_end = draw_text_block(
-        d, "最小高质量 PICO Spatial Compose 模板：主窗口与独立第二窗口实时同步。",
-        (inner_x, cy), f(29, 400), INK_SECONDARY, max_width=inner_w, line_gap=int(10 * s),
+        d.arc(abox, start=205, end=335, fill=WOOD_DEEP + (70,), width=max(2, int(w * 0.012 * s)))
+    # Upper-left highlight.
+    d.arc(
+        (x0 + w * 0.10, y0 + h * 0.08, x0 + w * 0.90, y0 + h * 0.70),
+        start=205,
+        end=315,
+        fill=(255, 255, 255, 120),
+        width=max(3, int(w * 0.03 * s)),
     )
-    cy = cy_end + int(40 * s)
+    # Mouth slit with round caps + end notches.
+    slit_y = cy + h * 0.16
+    sx0, sx1 = cx - w * 0.30, cx + w * 0.30
+    sy1 = slit_y - h * 0.02
+    sw = max(5, int(w * 0.06 * s))
+    d.line((sx0, slit_y, sx1, sy1), fill=WOOD_SLIT + (255,), width=sw)
+    for px, py in ((sx0, slit_y), (sx1, sy1)):
+        r = sw / 2
+        d.ellipse((px - r, py - r, px + r, py + r), fill=WOOD_SLIT + (255,))
+        nr = max(3, int(w * 0.022 * s))
+        d.ellipse((px - nr, py - nr, px + nr, py + nr), fill=WOOD_DEEP + (130,))
+    canvas.alpha_composite(layer)
 
-    # Counter card with number and CTA.
-    counter_h = int(236 * s)
-    counter_box = (inner_x, cy, mx1 - int(44 * s), cy + counter_h)
-    d.rounded_rectangle(counter_box, radius=int(26 * s), fill=(242, 245, 250, 255),
-                        outline=(222, 230, 246, 255), width=max(1, int(2 * s)))
-    d.text((counter_box[0] + int(34 * s), counter_box[1] + int(26 * s)),
-           "本次问候计数", font=f(29, 600), fill=INK_SECONDARY)
-    d.text((counter_box[0] + int(30 * s), counter_box[1] + int(66 * s)),
-           "3", font=f(104, 700), fill=ACCENT)
-    btn_font = f(32, 700)
-    btn_text = "打个招呼 +1"
-    btn_w = int(text_width(d, btn_text, btn_font)) + int(88 * s)
-    btn_h = int(92 * s)
-    btn_box = (counter_box[2] - btn_w - int(30 * s),
-               counter_box[1] + (counter_h - btn_h) // 2,
-               counter_box[2] - int(30 * s),
-               counter_box[1] + (counter_h + btn_h) // 2)
-    rounded_pill(d, btn_box, fill=ACCENT, radius=btn_h // 2)
-    d.text((btn_box[0] + int(44 * s), btn_box[1] + int(22 * s)),
-           btn_text, font=btn_font, fill=WHITE)
 
-    # ---- Second window (right, ~33% width, slightly inset vertically) ----
-    comp_box = (int(w * 0.672), p + int(56 * s), w - p, h - p - int(56 * s))
-    cx0, cy0, cx1, cy1 = comp_box
-    card(comp_box, int(30 * s), outline=ACCENT + (130,), width=3)
-    c_inner = cx0 + int(36 * s)
-    c_w = cx1 - cx0 - int(72 * s)
-    d.text((c_inner, cy0 + int(44 * s)), "第二窗口", font=f(42, 700), fill=INK)
-    d.text((c_inner, cy0 + int(112 * s)), "Second window", font=f(26, 600), fill=INK_MUTED)
-    d.text((c_inner, cy0 + int(196 * s)), "3", font=f(104, 700), fill=ACCENT)
-    d.text((c_inner, cy0 + int(330 * s)), "状态实时同步", font=f(27, 400), fill=INK_SECONDARY)
-    close_font = f(28, 700)
-    close_text = "关闭第二窗口"
-    close_w = int(text_width(d, close_text, close_font)) + int(64 * s)
-    close_h = int(76 * s)
-    close_box = (c_inner, cy1 - close_h - int(40 * s), c_inner + close_w, cy1 - int(40 * s))
-    rounded_pill(d, close_box, fill=ACCENT, radius=close_h // 2)
-    d.text((close_box[0] + int(32 * s), close_box[1] + int(17 * s)),
-           close_text, font=close_font, fill=WHITE)
+def render_focusspace_mock(w: int, h: int, font_path: Path | None = None) -> Image.Image:
+    """High-fidelity brand mock of the FocusSpace W1 desk + W2 stats window."""
+    img = gradient_bg((w, h), (252, 250, 245), (236, 241, 252)).convert("RGBA")
+    d = ImageDraw.Draw(img)
+    s = h / 900.0
+
+    def S(v: float) -> int:
+        return int(round(v * s))
+
+    def F(size: int, weight: int = 700) -> ImageFont.FreeTypeFont:
+        return load_font(max(10, int(round(size * s))), weight, font_path)
+
+    p = S(34)
+
+    def glass_card(box, radius, fill=GLASS + (255,), outline=HAIRLINE + (255,), width=2, shadow=True):
+        x0, y0, x1, y1 = box
+        if shadow:
+            sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            sd = ImageDraw.Draw(sh)
+            sd.rounded_rectangle(
+                (x0, y0 + S(16), x1, y1 + S(16)), radius=radius, fill=(60, 48, 32, 60)
+            )
+            sh = sh.filter(ImageFilter.GaussianBlur(S(20)))
+            img.alpha_composite(sh)
+        d.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=max(1, S(width)))
+
+    # ---- Window frames ----
+    main_box = (p, p, int(w * 0.632), h - p)
+    stats_box = (int(w * 0.672), p + S(44), w - p, h - p - S(44))
+    glass_card(main_box, S(30), fill=(252, 250, 245, 255), outline=(228, 222, 210, 255))
+    glass_card(stats_box, S(28), fill=(252, 250, 245, 255), outline=ACCENT + (120,), width=3)
+
+    mx0, my0, mx1, my1 = main_box
+    ip = S(34)
+    inner_x = mx0 + ip
+    inner_w = mx1 - mx0 - 2 * ip
+
+    # ---- W1 top bar: brand mark + wordmark + stats/language/settings ----
+    top_y = my0 + S(30)
+    _draw_woodfish(img, inner_x + S(24), top_y + S(18), S(48), S(40), s)
+    d.text((inner_x + S(66), top_y - S(14)), "FocusSpace 专注舱", font=F(30, 700), fill=INK)
+
+    gear_box = (mx1 - ip - S(52), top_y - S(8), mx1 - ip, top_y + S(44))
+    d.ellipse(gear_box, fill=(255, 255, 255, 235), outline=HAIRLINE + (255,), width=max(1, S(2)))
+    # Primitive gear glyph (no emoji / font glyph dependency).
+    gcx, gcy = (gear_box[0] + gear_box[2]) / 2, (gear_box[1] + gear_box[3]) / 2
+    gr = S(13)
+    for k in range(8):
+        ang = math.pi * k / 4
+        x0 = gcx + math.cos(ang) * gr * 0.7
+        y0 = gcy + math.sin(ang) * gr * 0.7
+        x1 = gcx + math.cos(ang) * gr * 1.15
+        y1 = gcy + math.sin(ang) * gr * 1.15
+        d.line((x0, y0, x1, y1), fill=INK, width=max(2, S(3)))
+    d.ellipse((gcx - gr * 0.62, gcy - gr * 0.62, gcx + gr * 0.62, gcy + gr * 0.62),
+              outline=INK, width=max(2, S(3)))
+    d.ellipse((gcx - gr * 0.22, gcy - gr * 0.22, gcx + gr * 0.22, gcy + gr * 0.22), fill=INK)
+    lang_box = (gear_box[0] - S(12) - S(66), top_y - S(8), gear_box[0] - S(12), top_y + S(44))
+    rounded_pill(d, lang_box, fill=ACCENT + (255,), radius=S(26))
+    draw_centered(d, "EN", F(24, 700), (lang_box[0] + lang_box[2]) / 2, lang_box[1] + S(8), WHITE)
+    stats_btn = (lang_box[0] - S(12) - S(104), top_y - S(8), lang_box[0] - S(12), top_y + S(44))
+    rounded_pill(d, stats_btn, fill=(255, 255, 255, 235), outline=HAIRLINE + (255,), width=max(1, S(2)), radius=S(26))
+    draw_centered(d, "统计", F(24, 600), (stats_btn[0] + stats_btn[2]) / 2, stats_btn[1] + S(8), INK)
+
+    # ---- Timer ring ----
+    cxr = (mx0 + mx1) // 2
+    cyr = my0 + S(176)
+    rr = S(84)
+    d.ellipse((cxr - rr, cyr - rr, cxr + rr, cyr + rr), outline=(224, 228, 238, 255), width=S(12))
+    d.arc((cxr - rr, cyr - rr, cxr + rr, cyr + rr), start=-90, end=200, fill=ACCENT, width=S(12))
+    draw_centered(d, "24:59", F(52, 700), cxr, cyr - S(34), INK)
+    draw_centered(d, "专注中", F(18, 600), cxr, cyr + S(24), INK_SECONDARY)
+
+    # ---- Woodfish card ----
+    wf_box = (inner_x, my0 + S(296), mx1 - ip, my0 + S(466))
+    glass_card(wf_box, S(22))
+    wf_cx = wf_box[0] + S(128)
+    wf_cy = (wf_box[1] + wf_box[3]) // 2 + S(4)
+    _draw_woodfish(img, wf_cx, wf_cy, S(214), S(152), s)
+    d.text((wf_cx + S(70), wf_box[1] + S(12)), "+1", font=F(30, 700), fill=WOOD_DEEP)
+    tx = wf_box[0] + S(252)
+    d.text((tx, wf_box[1] + S(30)), "今日 36 击", font=F(34, 700), fill=INK)
+    combo_box = (tx, wf_box[1] + S(88), tx + S(150), wf_box[1] + S(132))
+    rounded_pill(d, combo_box, fill=GOLD + (64,), radius=S(22))
+    draw_centered(d, "连击 x5", F(21, 700), (combo_box[0] + combo_box[2]) / 2, combo_box[1] + S(8), WOOD_DEEP)
+    d.text((tx, wf_box[1] + S(146)), "注视木鱼 · 捏合敲击", font=F(19, 400), fill=INK_MUTED)
+
+    # ---- Soundscape card (five rows) ----
+    ss_box = (inner_x, my0 + S(478), mx1 - ip, my0 + S(738))
+    glass_card(ss_box, S(22))
+    ss_pad = S(22)
+    d.text((ss_box[0] + ss_pad, ss_box[1] + S(14)), "声景混音 · Soundscape", font=F(22, 600), fill=INK_SECONDARY)
+    channels = [("雨", 0.40, True), ("林鸟", 0.50, True), ("风", 0.50, False),
+                ("白噪", 0.50, False), ("棕噪", 0.50, False)]
+    row_y0 = ss_box[1] + S(52)
+    pitch = S(42)
+    track_x0 = ss_box[0] + ss_pad + S(150)
+    track_x1 = ss_box[2] - ss_pad - S(56)
+    for i, (name, vol, on) in enumerate(channels):
+        ry = row_y0 + i * pitch
+        glyph_c = (ss_box[0] + ss_pad + S(12), ry + S(12))
+        d.ellipse(
+            (glyph_c[0] - S(11), glyph_c[1] - S(11), glyph_c[0] + S(11), glyph_c[1] + S(11)),
+            fill=(ACCENT if on else INK_MUTED) + (255,),
+        )
+        d.text((ss_box[0] + ss_pad + S(38), ry + S(2)), name, font=F(20, 500), fill=INK)
+        ty = ry + S(10)
+        d.rounded_rectangle((track_x0, ty, track_x1, ty + S(7)), radius=S(4), fill=TRACK + (255,))
+        fill_x = track_x0 + int((track_x1 - track_x0) * vol)
+        d.rounded_rectangle((track_x0, ty, fill_x, ty + S(7)), radius=S(4),
+                            fill=(ACCENT if on else INK_MUTED) + (255,))
+        kx = fill_x
+        d.ellipse((kx - S(11), ty - S(6), kx + S(11), ty + S(17)), fill=WHITE,
+                  outline=(ACCENT if on else INK_MUTED) + (255,), width=max(1, S(2)))
+        d.text((ss_box[2] - ss_pad - S(48), ry + S(2)), f"{int(vol * 100)}%",
+               font=F(17, 600), fill=ACCENT_DEEP if on else INK_MUTED)
+
+    # ---- Bottom CTA bar ----
+    cta_y = my0 + S(756)
+    cta_h = S(62)
+    primary = (inner_x, cta_y, inner_x + int(inner_w * 0.62), cta_y + cta_h)
+    rounded_pill(d, primary, fill=ACCENT + (255,), radius=cta_h // 2)
+    draw_centered(d, "开始专注", F(26, 700), (primary[0] + primary[2]) / 2, cta_y + S(15), WHITE)
+    end_btn = (mx1 - ip - S(150), cta_y, mx1 - ip, cta_y + cta_h)
+    rounded_pill(d, end_btn, fill=DANGER_SOFT + (255,), radius=cta_h // 2)
+    draw_centered(d, "结束", F(26, 600), (end_btn[0] + end_btn[2]) / 2, cta_y + S(15), DANGER_INK)
+
+    # ---- W2 statistics window ----
+    cx0, cy0, cx1, cy1 = stats_box
+    cip = S(26)
+    cw = cx1 - cx0
+    d.text((cx0 + cip, cy0 + S(26)), "专注统计", font=F(38, 700), fill=INK)
+    d.text((cx0 + cip, cy0 + S(82)), "Focus statistics · 实时同步", font=F(19, 600), fill=INK_MUTED)
+
+    tiles = [("128", "今日分钟", ACCENT_DEEP), ("6", "今日番茄", SUCCESS_INK),
+             ("12", "连续天数", WOOD_DARK), ("342", "木鱼击数", WOOD_DEEP)]
+    tile_top = cy0 + S(112)
+    tile_w = (cw - 2 * cip - S(14)) // 2
+    tile_h = S(84)
+    for i, (value, label, color) in enumerate(tiles):
+        col = i % 2
+        row = i // 2
+        tx0 = cx0 + cip + col * (tile_w + S(14))
+        ty0 = tile_top + row * (tile_h + S(14))
+        glass_card((tx0, ty0, tx0 + tile_w, ty0 + tile_h), S(18), shadow=False)
+        draw_centered(d, value, F(36, 700), tx0 + tile_w / 2, ty0 + S(6), color)
+        draw_centered(d, label, F(16, 500), tx0 + tile_w / 2, ty0 + S(52), INK_SECONDARY)
+
+    # 7-day bar chart card.
+    chart_box = (cx0 + cip, cy0 + S(306), cx1 - cip, cy0 + S(456))
+    glass_card(chart_box, S(18), shadow=False)
+    d.text((chart_box[0] + S(16), chart_box[1] + S(12)), "近 7 天专注分钟", font=F(18, 600), fill=INK_SECONDARY)
+    chart_inner_x0 = chart_box[0] + S(18)
+    chart_inner_x1 = chart_box[2] - S(18)
+    baseline = chart_box[3] - S(26)
+    bar_max_h = S(58)
+    values = [25, 50, 0, 40, 75, 30, 60]
+    weekdays = ["一", "二", "三", "四", "五", "六", "日"]
+    slot = (chart_inner_x1 - chart_inner_x0) / 7
+    bar_w = max(4, int(slot * 0.52))
+    for i, v in enumerate(values):
+        bx = chart_inner_x0 + int(slot * i + slot / 2)
+        bh = int(bar_max_h * v / 80) if v > 0 else S(4)
+        by = baseline - bh
+        is_today = i == 6
+        color = ACCENT if is_today else ACCENT + (90,)
+        d.rounded_rectangle((bx - bar_w // 2, by, bx + bar_w // 2, baseline),
+                            radius=max(2, S(4)), fill=color)
+        if v > 0:
+            draw_centered(d, str(v), F(12, 600), bx, by - S(15), ACCENT_DEEP if is_today else INK_MUTED)
+        draw_centered(d, weekdays[i], F(13, 500), bx, baseline + S(5), INK_MUTED)
+
+    # Month calendar card (fixed 6-row grid kept inside the card).
+    cal_box = (cx0 + cip, cy0 + S(468), cx1 - cip, cy1 - S(96))
+    glass_card(cal_box, S(18), shadow=False)
+    d.text((cal_box[0] + S(16), cal_box[1] + S(10)), "月历打卡", font=F(17, 600), fill=INK_SECONDARY)
+    grid_top = cal_box[1] + S(34)
+    grid_x0 = cal_box[0] + S(14)
+    grid_w = cal_box[2] - cal_box[0] - 2 * S(14)
+    cell_w = grid_w / 7
+    cell_h = S(22)
+    tier_fills = [TRACK + (120,), ACCENT + (30,), ACCENT + (66,), ACCENT + (112,), ACCENT + (168,)]
+    for r in range(6):
+        for c in range(7):
+            day = r * 7 + c - 2  # Monday-first offset for a plausible month
+            if day < 1 or day > 31:
+                continue
+            tier = min(4, (day * 7 + c * 3) % 5)
+            cx_cell = grid_x0 + c * cell_w + cell_w / 2
+            cy_cell = grid_top + r * (cell_h + S(3)) + cell_h / 2
+            box = (cx_cell - cell_w / 2 + S(2), cy_cell - cell_h / 2,
+                   cx_cell + cell_w / 2 - S(2), cy_cell + cell_h / 2)
+            d.rounded_rectangle(box, radius=S(5), fill=tier_fills[tier])
+            draw_centered(d, str(day), F(11, 600), cx_cell, cy_cell - S(6), INK)
+
+    # Recent records (two rows below the calendar card).
+    records = [("25 分钟 · 专注", "自然完成", SUCCESS_INK, SUCCESS_SOFT),
+               ("10 分钟 · 短休", "已完成", INK_SECONDARY, TRACK + (255,))]
+    for i, (text, tag, tag_ink, tag_bg) in enumerate(records):
+        ry = cy1 - S(88) + i * S(44)
+        d.ellipse((cx0 + cip, ry + S(8), cx0 + cip + S(12), ry + S(20)), fill=SUCCESS_INK + (255,))
+        d.text((cx0 + cip + S(22), ry + S(2)), text, font=F(16, 500), fill=INK)
+        tag_w = int(text_width(d, tag, F(15, 600))) + S(24)
+        tag_box = (cx1 - cip - tag_w, ry, cx1 - cip, ry + S(28))
+        rounded_pill(d, tag_box, fill=tag_bg, radius=S(14))
+        draw_centered(d, tag, F(15, 600), (tag_box[0] + tag_box[2]) / 2, ry + S(4), tag_ink)
+
     return img
 
 
@@ -372,7 +575,7 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
 
     left_x = 150
     # Badge pill.
-    badge_text = "PICO SPATIAL COMPOSE · VIBELAB STARTER"
+    badge_text = "PICO SPATIAL COMPOSE · FOCUSSPACE"
     bw = text_width(d, badge_text, font_badge) + 64
     rounded_pill(d, (left_x, 132, left_x + int(bw), 206), fill=ACCENT, radius=37)
     d.text((left_x + 32, 146), badge_text, font=font_badge, fill=WHITE)
@@ -386,7 +589,7 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
                     max_width=1020, line_gap=14)
 
     # Feature chips.
-    chips = ["多窗口 Multi-window", "中英双语 ZH/EN", "60dp 热区", "16KB 对齐"]
+    chips = ["番茄钟 25/5 · 50/10", "五轨白噪音混音", "原创电子木鱼", "中英双语 · 离线零权限"]
     cx = left_x
     cy = 900
     for chip in chips:
@@ -400,21 +603,25 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
         d.text((cx + 28, cy + 16), chip, font=font_chip, fill=INK)
         cx += cw + 24
 
-    d.text((left_x, 1300), "github.com/Boulea7/vibelab-starter  ·  Fork · Build · Ship to Vibe Lab",
+    d.text((left_x, 1300),
+           "github.com/Boulea7/focusspace-xr  ·  离线运行 · 无账号 · 不申请网络权限",
            font=font_footer, fill=INK_MUTED)
 
     # Right-side glass frame with screenshot/mock.
     frame_box = (1230, 300, 2420, 1080)
     decorative_rings(canvas, (1180, 240, 2470, 1140))
-    shot = screenshot if screenshot is not None else render_mock_screenshot(
+    shot = screenshot if screenshot is not None else render_focusspace_mock(
         frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
     )
     rounded_frame(canvas, shot, frame_box, radius=44)
 
-    # Small floating caption under the frame.
+    # Small floating caption under the frame (width fitted to text).
     cap_font = load_font(34, 600, font_path)
-    rounded_pill(d, (1230, 1110, 1760, 1180), fill=INK + (235,), radius=35)
-    d.text((1262, 1126), "主窗口 + 独立第二窗口", font=cap_font, fill=WHITE)
+    cap_text = "W1 专注舱 · W2 统计窗"
+    cap_w = int(text_width(d, cap_text, cap_font)) + 64
+    cap_box = (1230, 1110, 1230 + cap_w, 1180)
+    rounded_pill(d, cap_box, fill=INK + (235,), radius=35)
+    d.text((cap_box[0] + 32, 1126), cap_text, font=cap_font, fill=WHITE)
 
     return canvas.convert("RGB")
 
@@ -430,7 +637,7 @@ def make_detail(screenshot: Image.Image | None, font_path: Path | None,
     d.text((114, 196), caption_en, font=font_cap_en, fill=ACCENT)
 
     frame_box = (80, 290, 2480, 1360)
-    shot = screenshot if screenshot is not None else render_mock_screenshot(
+    shot = screenshot if screenshot is not None else render_focusspace_mock(
         frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
     )
     rounded_frame(canvas, shot, frame_box, radius=40)
@@ -476,21 +683,21 @@ def save_jpg_limited(image: Image.Image, path: Path, max_bytes: int) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate Vibe Lab poster/detail/square JPGs.")
+    parser = argparse.ArgumentParser(description="Generate FocusSpace poster/detail/square JPGs.")
     default_root = Path(__file__).resolve().parent.parent
     parser.add_argument("--root", type=Path, default=default_root)
     parser.add_argument("--out-dir", type=Path, default=None, help="Output directory (default: <root>/store)")
     parser.add_argument("--screenshot", type=Path, default=None, help="Real screenshot PNG/JPG (any size)")
     parser.add_argument("--font", type=Path, default=None, help="TTF/OTF font (default: bundled Noto Sans SC)")
-    parser.add_argument("--title", default="你好，空间", help="Chinese title")
-    parser.add_argument("--title-en", default="Hello Space", help="English title")
+    parser.add_argument("--title", default="专注舱", help="Chinese title")
+    parser.add_argument("--title-en", default="FocusSpace", help="English title")
     parser.add_argument(
         "--subtitle",
-        default="最小高质量 PICO Spatial Compose 模板：主窗口 + 独立第二窗口多窗协同，"
-        "中英双语、减少透明度、60dp 热区与 R1001 图标管线。",
+        default="番茄钟 25/5、50/10 与 1–120 分钟自定义；五轨可混音白噪音（CC0 与程序合成）；"
+        "原创暖木电子木鱼；休息呼吸引导与独立统计窗口；完全离线、无账号、不申请网络权限。",
     )
-    parser.add_argument("--caption", default="多窗口协同 · 状态实时同步")
-    parser.add_argument("--caption-en", default="Multi-window spatial app with synced state")
+    parser.add_argument("--caption", default="电子木鱼 · 注视捏合即敲击")
+    parser.add_argument("--caption-en", default="Original warm-wood fish, pomodoro, soundscapes and stats")
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
@@ -507,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
         screenshot = Image.open(shot_path)
         print(f"[..] using screenshot {shot_path} ({screenshot.size})")
     else:
-        print("[..] no --screenshot given; rendering built-in Hello Space mock placeholder")
+        print("[..] no --screenshot given; rendering FocusSpace-branded script mock")
 
     poster = make_wide_poster(screenshot, font_path, args.title, args.title_en, args.subtitle)
     detail = make_detail(screenshot, font_path, args.caption, args.caption_en)
@@ -537,7 +744,7 @@ def main(argv: list[str] | None = None) -> int:
     if not ok:
         print("ERROR: poster pipeline verification failed.", file=sys.stderr)
         return 1
-    print("Poster pipeline complete. Replace the mock detail image with a real headset screenshot before submission.")
+    print("Poster pipeline complete. Replace detail-1.jpg with a real Space Pro capture before submission.")
     return 0
 
 

@@ -71,8 +71,21 @@ UI 提交反馈（选择 / 点击 / 关闭 / 成功）可使用 PICO Spatial SDK
   月历均为仓库内 Compose Canvas / 自绘矢量原创绘制（见
   `app/src/main/kotlin/io/github/boulea7/focusspace/ui/FocusIcons.kt` 与各屏幕
   Canvas），无 emoji、无第三方图标包。
-- 启动器 / R1001 三层 1024 图标与商店图由 `tools/make_icon.py` /
-  `tools/make_poster.py` 基于本项目原创木鱼 / 玻璃品牌源生成；字体使用
+- 启动器 / R1001 三层 1024 图标与商店图为 **FocusSpace 原创暖木木鱼品牌源**：
+  `store/source/icon-source-1024.png` 由 `tools/make_woodfish_source.py` 用 Pillow
+  按 `FocusTokens` 暖木色（`#D9A066 → #C98A4B → #8F5E33`）与应用内
+  `WoodfishPad.drawWoodfishBody` 同一造型语言（椭圆木身、木纹弧、左上高光、
+  刻缝与两端刻口、暖投影、淡金光晕）以 4× 超采样离线绘制，透明背景、无任何
+  现有电子木鱼 App / 品牌素材。再运行 `tools/make_icon.py --accent '#2E5BFF'`
+  生成 `store/icon-1024.jpg`、`app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png`、
+  `drawable/icon_3d_layer_{0,1,2}.png` 与 `icon_3d_sdf_{0,1,2}.png`、
+  `values/drawables_3d.xml`，脚本内置 PXRC-R1001 内切圆 alpha=255 红线校验。
+- `store/poster-2560x1440.jpg`、`store/detail-1.jpg`、`store/square-poster-1024.jpg`
+  由 `tools/make_poster.py` 基于上述木鱼图标与 FocusSpace 界面语言离线渲染
+  （脚本内的 W1/W2 界面为原创绘制的品牌 mock，非真机截图）；字体使用
   `tools/fonts/` 内 OFL 字体（Noto Sans SC，SIL OFL 1.1）。
+  提交 Vibe Lab / Space Program 前，`store/detail-1.jpg` 等详情图应替换为
+  PICO Space Pro 真机 2560×1440 截图（可用 `--screenshot` 传入），见
+  `store/README.md`。
 - PICO 6.3.4 内置 `PicoIcons`（Gear / Grid 等）为平台 SDK 自带图标集，随
   PICO Spatial SDK EULA 提供，不在本仓再分发。
