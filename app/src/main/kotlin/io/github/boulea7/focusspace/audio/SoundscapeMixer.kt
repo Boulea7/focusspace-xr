@@ -154,15 +154,23 @@ class SoundscapeMixer(private val appContext: Context) {
     private fun startChannel(channel: SoundChannel, targetVolume: Float, fade: Boolean) {
         val player = obtainPlayer(channel) ?: return
         try {
-            if (!player.isPlaying) {
-                player.setVolume(if (fade) 0f else targetVolume, if (fade) 0f else targetVolume)
-                player.start()
-            }
+            // Cancel any in-flight fade BEFORE touching the player. Cancelling an
+            // old fade-out synchronously fires its onAnimationEnd; the callback is
+            // generation-guarded (see fadeVolume) so the superseded fade can no
+            // longer pause this player.
+            cancelFade(channel)
             if (fade) {
+                player.setVolume(0f, 0f)
+                // start() on an already-playing MediaPlayer is a no-op; on a
+                // paused one it resumes from the kept position. Always ensure
+                // playback before the fade-in ramps volume, otherwise a fast
+                // off->on toggle inside the 800 ms fade window could leave the
+                // channel silent with the fade animation running.
+                runCatching { player.start() }
                 fadeVolume(channel, player, targetVolume, fadeIn = true)
             } else {
-                cancelFade(channel)
                 player.setVolume(targetVolume, targetVolume)
+                runCatching { player.start() }
             }
         } catch (t: Throwable) {
             Log.w(TAG, "start channel $channel failed", t)
@@ -204,7 +212,11 @@ class SoundscapeMixer(private val appContext: Context) {
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
-                    if (!fadeIn) {
+                    // Only the fade that is still the channel's current animator
+                    // may act on the player. A cancelled predecessor's synchronous
+                    // cancel callback (fast off->on toggling) must not pause the
+                    // player owned by the newer fade-in.
+                    if (fades[channel] === animation && !fadeIn) {
                         try {
                             if (player.isPlaying) player.pause()
                         } catch (_: Throwable) {

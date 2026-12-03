@@ -181,9 +181,11 @@ private fun CalendarCell(cell: MonthCell, modifier: Modifier = Modifier) {
                 text = cell.dayOfMonth.toString(),
                 fontSize = FocusTokens.CaptionSize,
                 fontWeight = if (cell.isToday) FocusTokens.WeightBold else FocusTokens.WeightMedium,
+                // The tier washes are light blue (tier3 ~#A3B6FB, tier4 ~#7592FD);
+                // warm ink keeps >= 4.5:1 contrast on every tier instead of white
+                // numerals that failed WCAG on the 0.44/0.66 alpha fills.
                 color = when {
                     !cell.inMonth -> FocusTokens.TextMuted.copy(alpha = 0.45f)
-                    cell.tier >= 3 -> Color.White
                     else -> FocusTokens.TextPrimary
                 },
             )
@@ -191,7 +193,7 @@ private fun CalendarCell(cell: MonthCell, modifier: Modifier = Modifier) {
                 Icon(
                     imageVector = PicoIcons.Outlined.Check,
                     contentDescription = null,
-                    tint = if (cell.tier >= 3) Color.White else FocusTokens.AccentPressed,
+                    tint = if (cell.tier >= 3) FocusTokens.TextPrimary else FocusTokens.AccentPressed,
                     modifier = Modifier.size(13.dp),
                 )
             }

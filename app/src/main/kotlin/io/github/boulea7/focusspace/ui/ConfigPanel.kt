@@ -114,7 +114,7 @@ fun ConfigPanel(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+            horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
         ) {
             Switch(
                 checked = settings.longBreakEnabled,

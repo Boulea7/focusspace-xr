@@ -231,5 +231,8 @@ open class FocusLogStore(
 
         /** W1 top status-bar hint key when main + backup were lost (SPEC §7). */
         const val HINT_CORRUPT: String = "store_corrupt"
+
+        /** W1 banner key when the log schema is newer than this build (read-only). */
+        const val HINT_UNKNOWN_VERSION: String = "store_unknown_version"
     }
 }

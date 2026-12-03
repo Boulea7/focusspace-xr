@@ -180,6 +180,7 @@ data class FocusStrings(
     val capsuleReady: (String) -> String,
     val bannerCorrupt: String,
     val bannerRestored: String,
+    val bannerUnknownVersion: String,
     val bannerDismiss: String,
 )
 
@@ -356,6 +357,7 @@ object FocusStringsBank {
         capsuleReady = { preset -> "准备就绪 · $preset" },
         bannerCorrupt = "本地记录文件损坏，坏文件已隔离，应用以空库启动",
         bannerRestored = "主记录不可读，已从备份恢复统计",
+        bannerUnknownVersion = "本地记录由更新版本写入，当前版本仅可只读查看；升级 FocusSpace 后才能继续记录",
         bannerDismiss = "关闭提示",
     )
 
@@ -442,7 +444,7 @@ object FocusStringsBank {
         soundTitle = "Soundscape mix",
         soundHint = "Mix all five tracks; drag a slider to adjust volume",
         channelRain = "Rain",
-        channelBirds = "Forest birds",
+        channelBirds = "Forest",
         channelWind = "Wind",
         channelWhite = "White noise",
         channelBrown = "Brown noise",
@@ -517,6 +519,7 @@ object FocusStringsBank {
         capsuleReady = { preset -> "Ready · $preset" },
         bannerCorrupt = "The local log was corrupt; the bad file was quarantined and the app started with an empty library",
         bannerRestored = "The main log was unreadable; statistics were restored from backup",
+        bannerUnknownVersion = "The local log was written by a newer version; this build can only read it. Upgrade FocusSpace to keep recording",
         bannerDismiss = "Dismiss",
     )
 

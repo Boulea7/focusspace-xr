@@ -8,6 +8,7 @@ import android.util.Log
 import io.github.boulea7.focusspace.audio.SoundscapeMixer
 import io.github.boulea7.focusspace.audio.StageCuePlayer
 import io.github.boulea7.focusspace.audio.WoodfishPlayer
+import io.github.boulea7.focusspace.breath.BreathFrame
 import io.github.boulea7.focusspace.breath.BreathTimeline
 import io.github.boulea7.focusspace.core.ExecutorFlushScheduler
 import io.github.boulea7.focusspace.core.FishStats
@@ -97,6 +98,14 @@ class FocusController private constructor(private val appContext: Context) {
     private var lastFishTapAtMs: Long = 0L
     private var blockFishTaps: Int = 0
 
+    /**
+     * Last breathing phase key (`mode:phaseIndex:phase`) used to fire the phase
+     * switch bell (SPEC §5.8.2 / §11.2). Null until the first frame of a
+     * breathing session is observed, so entering a break / toggling the guide
+     * never rings for the opening phase; only real phase transitions ring.
+     */
+    private var lastBreathPhaseKey: String? = null
+
     /** Registered by the W1 composable with its LocalSpatialNavigator to close W2 on back. */
     var statsCloseAction: (() -> Unit)? = null
 
@@ -129,6 +138,26 @@ class FocusController private constructor(private val appContext: Context) {
         val events = engine.tick(now)
         if (events.isNotEmpty()) handleEngineEvents(events)
         publish(now)
+        detectBreathPhaseCue(_state.value.breathFrame)
+    }
+
+    /**
+     * Play the gentle phase-switch bell when the breathing guide moves to a new
+     * phase (same pure-frame key tracking as the vendored Cloudbreath kernel).
+     * A null frame (not on a break or guide off) clears the tracking so the next
+     * breathing session starts silently at its first phase.
+     */
+    private fun detectBreathPhaseCue(frame: BreathFrame?) {
+        if (frame == null) {
+            lastBreathPhaseKey = null
+            return
+        }
+        val key = "${frame.mode.id}:${frame.phaseIndex}:${frame.phase.name}"
+        val previous = lastBreathPhaseKey
+        lastBreathPhaseKey = key
+        if (previous != null && previous != key && settings.cueSoundEnabled) {
+            runCatching { cues.playBell(settings.cueVolume) }
+        }
     }
 
     private fun handleEngineEvents(events: List<PomodoroEvent>) {
@@ -140,6 +169,8 @@ class FocusController private constructor(private val appContext: Context) {
                         // Natural focus completion -> the engine auto-started a break.
                         if (settings.cueSoundEnabled) cues.playJingle(settings.cueVolume)
                         breathActive = settings.breathEnabledDefault
+                        // Fresh break: the opening breath phase must not ring.
+                        lastBreathPhaseKey = null
                         emitSignal(
                             StageSignal.FocusCompleted(
                                 session = event.session,
@@ -151,6 +182,7 @@ class FocusController private constructor(private val appContext: Context) {
                         // A break finished naturally -> READY with cadence advanced.
                         if (settings.cueSoundEnabled) cues.playBell(settings.cueVolume)
                         breathActive = false
+                        lastBreathPhaseKey = null
                         emitSignal(StageSignal.BreakCompleted(event.session, ++signalSeq))
                     }
                 }
@@ -163,6 +195,7 @@ class FocusController private constructor(private val appContext: Context) {
                 is PomodoroEvent.BreakSkipped -> {
                     repository.appendSession(event.session)
                     breathActive = false
+                    lastBreathPhaseKey = null
                     emitSignal(StageSignal.BreakSkipped(event.session, ++signalSeq))
                 }
             }
@@ -372,11 +405,17 @@ class FocusController private constructor(private val appContext: Context) {
     fun setBreathDefaultEnabled(enabled: Boolean) =
         updateSettings { it.copy(breathEnabledDefault = enabled) }
 
-    fun setBreathMode(modeId: String) = updateSettings { it.copy(breathModeId = modeId) }
+    fun setBreathMode(modeId: String) = updateSettings { it.copy(breathModeId = modeId) }.also {
+        // Mode change restarts phase tracking; the new mode's opening phase is silent.
+        lastBreathPhaseKey = null
+    }
 
     /** Runtime breathing toggle for the current break (does not change the default). */
     fun setBreathActive(active: Boolean) {
         breathActive = active
+        // Re-anchoring on the current phase means toggling the guide on never
+        // plays a cue for the phase already in progress.
+        lastBreathPhaseKey = null
         publish()
     }
 
@@ -507,7 +546,9 @@ class FocusController private constructor(private val appContext: Context) {
 
     fun onActivityStopped() {
         runCatching { mixer.pauseAll() }
-        runCatching { repository.flush() }
+        // Force the coalesced log to disk on the single IO thread and wait
+        // briefly; never run the tmp/fsync/backup/rename write on the main thread.
+        runCatching { flushScheduler.submitAndAwait { repository.flush() } }
     }
 
     fun onActivityStarted() {
@@ -518,7 +559,7 @@ class FocusController private constructor(private val appContext: Context) {
     }
 
     fun flushToDisk() {
-        runCatching { repository.flush() }
+        runCatching { flushScheduler.submitAndAwait { repository.flush() } }
     }
 
     fun release() {

@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +73,7 @@ import io.github.boulea7.focusspace.tokens.focusHitTarget
  * the global keyboard map (K fish · S stats · G settings · [ ] scale · Esc back).
  */
 @Composable
-fun FocusDesk(controller: FocusController) {
+fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
     val state by controller.state.collectAsState()
     val copy = FocusStringsBank.forLocale(state.settings.locale)
     val haptics = rememberFocusHaptics()
@@ -117,9 +119,20 @@ fun FocusDesk(controller: FocusController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(rootModifier)
             .onKeyEvent { event ->
                 val native = event.nativeKeyEvent
                 if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onKeyEvent false
+                // Ignore key auto-repeat: a held Space/Enter must not bounce the
+                // timer through READY/RUNNING/PAUSED or retrigger haptics, and a
+                // held K must not flood woodfish taps.
+                if (native.repeatCount != 0) return@onKeyEvent false
+                // While a modal layer is open the root shortcuts stay dormant so
+                // the topmost card / Subwindow owns the key chain (SPEC §5.9).
+                val modalOpen = state.confirmEndOpen ||
+                    state.completion != null ||
+                    state.settingsOpen ||
+                    state.clearStatsConfirmOpen
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_K -> {
                         controller.tapWoodfish()
@@ -127,17 +140,20 @@ fun FocusDesk(controller: FocusController) {
                     }
 
                     AndroidKeyEvent.KEYCODE_S -> {
-                        openStatsWindow()
+                        if (!modalOpen) openStatsWindow()
                         true
                     }
 
                     AndroidKeyEvent.KEYCODE_G -> {
-                        haptics.select(state.settings.hapticsEnabled)
-                        controller.openSettings()
+                        if (!modalOpen) {
+                            haptics.select(state.settings.hapticsEnabled)
+                            controller.openSettings()
+                        }
                         true
                     }
 
                     AndroidKeyEvent.KEYCODE_ESCAPE -> {
+                        // Esc always routes through the controller priority chain.
                         controller.handleBack()
                         true
                     }
@@ -153,7 +169,9 @@ fun FocusDesk(controller: FocusController) {
                     }
 
                     AndroidKeyEvent.KEYCODE_SPACE, AndroidKeyEvent.KEYCODE_ENTER -> {
-                        primaryAction(controller, state, haptics)
+                        // A focused overlay button already consumes Space/Enter in
+                        // the bubble phase; here we only guard the global action.
+                        if (!modalOpen) primaryAction(controller, state, haptics)
                         true
                     }
 
@@ -339,7 +357,7 @@ private fun TopBar(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
     ) {
         BrandWoodfishMark(size = 38.dp)
         Column(modifier = Modifier.weight(1f)) {
@@ -446,9 +464,16 @@ private fun CoachHint(copy: FocusStrings, onDismiss: () -> Unit) {
 
 @Composable
 private fun RecoveryBanner(code: String, copy: FocusStrings, onDismiss: () -> Unit) {
+    val unknownVersion = code == io.github.boulea7.focusspace.core.FocusLogStore.HINT_UNKNOWN_VERSION
     val corrupt = code == io.github.boulea7.focusspace.core.FocusLogStore.HINT_CORRUPT
-    val bg = if (corrupt) FocusTokens.DangerSoft else FocusTokens.SuccessSoft
-    val ink = if (corrupt) FocusTokens.DangerInk else FocusTokens.SuccessInk
+    val isError = unknownVersion || corrupt
+    val bg = if (isError) FocusTokens.DangerSoft else FocusTokens.SuccessSoft
+    val ink = if (isError) FocusTokens.DangerInk else FocusTokens.SuccessInk
+    val message = when {
+        unknownVersion -> copy.bannerUnknownVersion
+        corrupt -> copy.bannerCorrupt
+        else -> copy.bannerRestored
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -459,7 +484,7 @@ private fun RecoveryBanner(code: String, copy: FocusStrings, onDismiss: () -> Un
         horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
     ) {
         Text(
-            text = if (corrupt) copy.bannerCorrupt else copy.bannerRestored,
+            text = message,
             fontSize = FocusTokens.MetaSize,
             fontWeight = FocusTokens.WeightMedium,
             color = ink,
@@ -619,7 +644,14 @@ private fun ConfirmEndOverlay(
                     fill = FocusTokens.GlassWindowStrong,
                     opaque = state.settings.reduceTransparency,
                 )
-                .padding(FocusTokens.WindowPadding),
+                .padding(FocusTokens.WindowPadding)
+                // Consume taps on the card body so they never bubble to the
+                // scrim's dismiss click (only the area outside the card closes).
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
             verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
         ) {
             Text(
@@ -677,7 +709,13 @@ private fun CompletionOverlay(
                     fill = FocusTokens.GlassWindowStrong,
                     opaque = state.settings.reduceTransparency,
                 )
-                .padding(FocusTokens.WindowPadding),
+                .padding(FocusTokens.WindowPadding)
+                // Card body absorbs taps; the scrim dismisses only outside the card.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
             verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

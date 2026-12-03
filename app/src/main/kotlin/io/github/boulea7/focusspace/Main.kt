@@ -1,6 +1,7 @@
 package io.github.boulea7.focusspace
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import io.github.boulea7.focusspace.state.FocusController
 import io.github.boulea7.focusspace.spatial.ZeroHoverBuzzHapticConfiguration
 import io.github.boulea7.focusspace.ui.FocusDesk
@@ -15,6 +16,7 @@ import com.pico.spatial.ui.foundation.dsl.WindowContainerSize
 import com.pico.spatial.ui.foundation.dsl.WorldScale
 import com.pico.spatial.ui.platform.LocalControllerHapticConfiguration
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -34,12 +36,23 @@ import androidx.compose.ui.unit.dp
  */
 fun mainApp(scope: SpatialAppScope) = with(scope) {
     DefaultWindowContainer {
+        // SPEC §5.7/§6: W1 desk must not shrink below 880x600 dp (ring, fish
+        // and five-track rows need the room). WindowContainerScope member
+        // extension, same proven usage as lamp-letters-xr on BOM 6.3.4.
+        val deskConstraints = Modifier.windowConstraints(
+            minWidth = 880.dp,
+            minHeight = 600.dp,
+            minDepth = 0.dp,
+            maxWidth = Dp.Infinity,
+            maxHeight = Dp.Infinity,
+            maxDepth = Dp.Infinity,
+        )
         PicoTheme {
             CompositionLocalProvider(
                 LocalControllerHapticConfiguration provides ZeroHoverBuzzHapticConfiguration,
             ) {
                 FocusScaledContent(FocusController.shared) {
-                    FocusDesk(FocusController.shared)
+                    FocusDesk(FocusController.shared, rootModifier = deskConstraints)
                 }
             }
         }
@@ -53,12 +66,22 @@ fun mainApp(scope: SpatialAppScope) = with(scope) {
         worldScale = WorldScale.Dynamic,
         enableMaterialBackground = true,
     ) {
+        // SPEC §5.7/§6: W2 stats keeps 640x720 dp minimum so the four tiles,
+        // 7-day chart and month calendar never collapse.
+        val statsConstraints = Modifier.windowConstraints(
+            minWidth = 640.dp,
+            minHeight = 720.dp,
+            minDepth = 0.dp,
+            maxWidth = Dp.Infinity,
+            maxHeight = Dp.Infinity,
+            maxDepth = Dp.Infinity,
+        )
         PicoTheme {
             CompositionLocalProvider(
                 LocalControllerHapticConfiguration provides ZeroHoverBuzzHapticConfiguration,
             ) {
                 FocusScaledContent(FocusController.shared) {
-                    StatsWindowContent(FocusController.shared)
+                    StatsWindowContent(FocusController.shared, rootModifier = statsConstraints)
                 }
             }
         }

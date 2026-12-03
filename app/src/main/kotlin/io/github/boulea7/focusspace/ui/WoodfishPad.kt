@@ -194,13 +194,15 @@ fun WoodfishPad(
                     }
                 }
 
-                // Floating "+1" rises and fades with each tap.
+                // Floating "+1" rises and fades with each tap. Uses the deep wood
+                // ink (>= 4.5:1 on the warm glass card); Gold stays an effect
+                // color for rings/particles/badge washes only.
                 if (state.fishTapSeq > 0L) {
                     Text(
                         text = copy.fishPlusOne,
                         fontSize = FocusTokens.TitleSize,
                         fontWeight = FocusTokens.WeightBold,
-                        color = FocusTokens.Gold,
+                        color = FocusTokens.WoodDeep,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .graphicsLayer {
@@ -241,7 +243,7 @@ fun WoodfishPad(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+            horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
         ) {
             FocusSquareButton(
                 label = copy.fishScaleMinusDesc,

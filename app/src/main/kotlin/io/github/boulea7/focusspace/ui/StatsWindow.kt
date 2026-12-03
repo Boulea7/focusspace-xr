@@ -47,6 +47,7 @@ import io.github.boulea7.focusspace.i18n.FocusStrings
 import io.github.boulea7.focusspace.i18n.FocusStringsBank
 import io.github.boulea7.focusspace.state.FocusController
 import io.github.boulea7.focusspace.tokens.FocusTokens
+import io.github.boulea7.focusspace.tokens.focusCardSurface
 import io.github.boulea7.focusspace.tokens.focusGlassSurface
 import io.github.boulea7.focusspace.tokens.focusHitTarget
 import java.time.format.DateTimeFormatter
@@ -61,11 +62,12 @@ import java.util.Locale
  * routed through the controller back stack (which closes this window).
  */
 @Composable
-fun StatsWindowContent(controller: FocusController) {
+fun StatsWindowContent(controller: FocusController, rootModifier: Modifier = Modifier) {
     val state by controller.state.collectAsState()
     val copy = FocusStringsBank.forLocale(state.settings.locale)
     val navigator = LocalSpatialNavigator.current
     val today = state.stats.today
+    val opaqueSurfaces = state.settings.reduceTransparency
 
     var viewedYear by remember { mutableIntStateOf(today.year) }
     var viewedMonth by remember { mutableIntStateOf(today.monthValue) }
@@ -83,6 +85,7 @@ fun StatsWindowContent(controller: FocusController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(rootModifier)
             .padding(12.dp)
             .onKeyEvent { event ->
                 val native = event.nativeKeyEvent
@@ -152,10 +155,10 @@ fun StatsWindowContent(controller: FocusController) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
                     ) {
-                        StatTile(copy.statTodayMinutes, state.stats.todayMinutes.toString(), FocusTokens.AccentPressed, Modifier.weight(1f))
-                        StatTile(copy.statTodayTomatoes, state.stats.todayTomatoes.toString(), FocusTokens.SuccessInk, Modifier.weight(1f))
-                        StatTile(copy.statStreak, state.stats.streak.toString(), FocusTokens.WoodDark, Modifier.weight(1f))
-                        StatTile(copy.statTodayFish, state.stats.todayFishTaps.toString(), FocusTokens.DangerInk, Modifier.weight(1f))
+                        StatTile(copy.statTodayMinutes, state.stats.todayMinutes.toString(), FocusTokens.AccentPressed, Modifier.weight(1f), opaqueSurfaces)
+                        StatTile(copy.statTodayTomatoes, state.stats.todayTomatoes.toString(), FocusTokens.SuccessInk, Modifier.weight(1f), opaqueSurfaces)
+                        StatTile(copy.statStreak, state.stats.streak.toString(), FocusTokens.WoodDark, Modifier.weight(1f), opaqueSurfaces)
+                        StatTile(copy.statTodayFish, state.stats.todayFishTaps.toString(), FocusTokens.WoodDeep, Modifier.weight(1f), opaqueSurfaces)
                     }
                 }
 
@@ -225,8 +228,10 @@ fun StatsWindowContent(controller: FocusController) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(FocusTokens.RadiusPanel))
-                                .background(FocusTokens.GlassCard)
+                                .focusCardSurface(
+                                    shape = RoundedCornerShape(FocusTokens.RadiusPanel),
+                                    opaque = opaqueSurfaces,
+                                )
                                 .padding(FocusTokens.CardPadding),
                         ) {
                             Text(
@@ -244,6 +249,7 @@ fun StatsWindowContent(controller: FocusController) {
                             copy = copy,
                             locale = state.settings.locale,
                             today = today,
+                            opaque = opaqueSurfaces,
                         )
                     }
                 }
@@ -253,11 +259,19 @@ fun StatsWindowContent(controller: FocusController) {
 }
 
 @Composable
-private fun StatTile(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+private fun StatTile(
+    label: String,
+    value: String,
+    valueColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    opaque: Boolean = false,
+) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(FocusTokens.RadiusPanel))
-            .background(FocusTokens.GlassCard)
+            .focusCardSurface(
+                shape = RoundedCornerShape(FocusTokens.RadiusPanel),
+                opaque = opaque,
+            )
             .padding(vertical = FocusTokens.CardPadding, horizontal = FocusTokens.Space2),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FocusTokens.Space2),
@@ -308,6 +322,7 @@ private fun RecordRow(
     copy: FocusStrings,
     locale: AppLanguage,
     today: java.time.LocalDate,
+    opaque: Boolean = false,
 ) {
     val description = when (session.kind) {
         SessionKind.FOCUS -> copy.recordFocus(session.plannedMinutes)
@@ -334,8 +349,10 @@ private fun RecordRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(FocusTokens.RadiusRow))
-            .background(FocusTokens.GlassCard)
+            .focusCardSurface(
+                shape = RoundedCornerShape(FocusTokens.RadiusRow),
+                opaque = opaque,
+            )
             .padding(horizontal = FocusTokens.CardPadding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),

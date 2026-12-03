@@ -173,4 +173,70 @@ class FocusLogRepositoryTest {
             scheduler.shutdown()
         }
     }
+
+    @Test
+    fun futureSchemaDegradesToReadOnlyBannerAndNeverTouchesFile() {
+        val dir = tempFolder.newFolder("future-repo")
+        val file = File(dir, "focus-log.json")
+        val futureJson = """{"schemaVersion": 99, "updatedAtEpochMs": 1, "sessions": []}"""
+        file.writeText(futureJson, Charsets.UTF_8)
+
+        // Construction must not throw (Application.onCreate crash-loop guard).
+        val repo = FocusLogRepository(FocusLogStore(file, fixedClock), fixedClock)
+
+        assertEquals(FocusRecoveryStatus.UNKNOWN_VERSION, repo.recoveryStatus)
+        assertEquals(FocusLogStore.HINT_UNKNOWN_VERSION, repo.recoveryHint)
+        assertTrue(repo.readOnly)
+        assertTrue(repo.log.sessions.isEmpty())
+
+        // Mutations, explicit flushes and clear-all must not overwrite or delete
+        // the higher-schema main file (read-only UNKNOWN_VERSION state).
+        repo.appendSession(session("s1"))
+        repo.flush()
+        repo.clearAllStats()
+
+        assertEquals(futureJson, file.readText(Charsets.UTF_8))
+        assertTrue(file.exists())
+        assertFalse(File(dir, "focus-log.json.bak").exists())
+        assertFalse(File(dir, "focus-log.json.tmp").exists())
+    }
+
+    @Test
+    fun concurrentFlushesAreSerializedAndPersistEverySession() {
+        val dir = tempFolder.newFolder("concurrent")
+        val store = CountingStore(File(dir, "focus-log.json"), fixedClock)
+        val repo = FocusLogRepository(store, fixedClock)
+
+        val threads = 8
+        val perThread = 25
+        val errors = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+        val done = java.util.concurrent.CountDownLatch(threads)
+        val start = java.util.concurrent.CountDownLatch(1)
+        val workers = (0 until threads).map { t ->
+            Thread {
+                try {
+                    start.await()
+                    repeat(perThread) { i ->
+                        repo.appendSession(session("c-$t-$i"))
+                        repo.flush()
+                    }
+                } catch (t: Throwable) {
+                    errors.add(t)
+                } finally {
+                    done.countDown()
+                }
+            }
+        }
+        workers.forEach { it.start() }
+        start.countDown()
+        assertTrue("workers did not finish in time", done.await(30, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue("concurrent repository writes failed: ${errors.take(3)}", errors.isEmpty())
+
+        // Final authoritative write from the test thread, then reload.
+        repo.flush()
+        val reopened = FocusLogStore(File(dir, "focus-log.json"), fixedClock).load()
+        assertEquals(threads * perThread, reopened.sessions.size)
+        // The shared tmp artifact must not survive a successful commit.
+        assertFalse(File(dir, "focus-log.json.tmp").exists())
+    }
 }

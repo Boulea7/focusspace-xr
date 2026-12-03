@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Switch
 import com.pico.spatial.ui.design.Text
@@ -96,7 +98,7 @@ private fun ChannelRow(
             .heightIn(min = 72.dp)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
     ) {
         ChannelGlyph(
             channel = channel,
@@ -109,7 +111,11 @@ private fun ChannelRow(
             fontWeight = FocusTokens.WeightMedium,
             color = FocusTokens.TextPrimary,
             maxLines = 1,
-            modifier = Modifier.width(92.dp),
+            overflow = TextOverflow.Ellipsis,
+            // Flexible name column: grows with the localized label (and the
+            // large-text scale) instead of clipping at a fixed 92 dp width; the
+            // slider below takes the remaining space and shrinks.
+            modifier = Modifier.widthIn(min = 88.dp),
         )
         Switch(
             checked = enabled,
