@@ -25,16 +25,23 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
@@ -273,6 +280,15 @@ fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
 }
 
 /**
+ * Test-only framing anchors for the store screenshots. The screenshot host
+ * asks the scroll column to align a section card to a fixed inset below the
+ * scroll viewport top after the first layout, so ZH/EN frames (whose
+ * ConfigPanel line metrics differ) land on identical geometry instead of
+ * relying on locale-fragile fixed pixel offsets.
+ */
+internal enum class DeskScrollAnchor { TIMER_CARD, FISH_CARD, FISH_CONTROLS }
+
+/**
  * The exact interior tree of the W1 MainPlanarWindow glass panel: the top
  * bar, the scrollable configuration / timer-ring / woodfish / soundscape
  * sections and the pinned bottom CTA. It deliberately contains no Spatial SDK
@@ -284,7 +300,9 @@ fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
  *
  * [initialScrollYPx] seeds the shared scroll column (pixels at the test
  * density) so store frames can land on the timer / woodfish / mixer sections;
- * the production call uses the default top position.
+ * the production call uses the default top position. [anchorSection] /
+ * [anchorTopInsetDp] optionally re-align the named section after layout for
+ * locale-independent store framing (screenshot tests only).
  */
 @Composable
 internal fun FocusDeskContent(
@@ -295,9 +313,31 @@ internal fun FocusDeskContent(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     initialScrollYPx: Int = 0,
+    anchorSection: DeskScrollAnchor? = null,
+    anchorTopInsetDp: Int = 16,
 ) {
     val state by controller.state.collectAsState()
     val copy = FocusStringsBank.forLocale(state.settings.locale)
+    val scrollState = rememberScrollState(initial = initialScrollYPx)
+    val density = LocalDensity.current
+    var anchorCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var viewportCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    LaunchedEffect(anchorSection, anchorCoords, viewportCoords) {
+        val anchor = anchorCoords ?: return@LaunchedEffect
+        val viewport = viewportCoords ?: return@LaunchedEffect
+        val insetPx = with(density) { anchorTopInsetDp.dp.toPx() }.roundToInt()
+        // Current visual top of the anchor inside the scroll viewport; the
+        // plain verticalScroll column translates content by -scrollState.value,
+        // so the anchor's natural content offset is visualTop + scrollValue.
+        val visualTop = anchor.positionInRoot().y - viewport.positionInRoot().y
+        val target = (visualTop + scrollState.value - insetPx)
+            .roundToInt()
+            .coerceIn(0, scrollState.maxValue)
+        if (target != scrollState.value) scrollState.scrollTo(target)
+    }
+    val anchorPositionModifier = Modifier.onGloballyPositioned { coordinates ->
+        anchorCoords = coordinates
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -327,7 +367,8 @@ internal fun FocusDeskContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState(initial = initialScrollYPx)),
+                .verticalScroll(scrollState)
+                .onGloballyPositioned { coordinates -> viewportCoords = coordinates },
             verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
         ) {
             val recoveryCode = state.recoveryCode
@@ -341,9 +382,26 @@ internal fun FocusDeskContent(
                 CoachHint(copy = copy, onDismiss = controller::dismissCoach)
             }
 
-            TimerSection(copy = copy, state = state, controller = controller, haptics = haptics)
+            TimerSection(
+                copy = copy,
+                state = state,
+                controller = controller,
+                haptics = haptics,
+                cardModifier = if (anchorSection == DeskScrollAnchor.TIMER_CARD) anchorPositionModifier else Modifier,
+            )
 
-            WoodfishPad(copy = copy, state = state, controller = controller, haptics = haptics)
+            WoodfishPad(
+                copy = copy,
+                state = state,
+                controller = controller,
+                haptics = haptics,
+                modifier = if (anchorSection == DeskScrollAnchor.FISH_CARD) anchorPositionModifier else Modifier,
+                controlsAnchorModifier = if (anchorSection == DeskScrollAnchor.FISH_CONTROLS) {
+                    anchorPositionModifier
+                } else {
+                    Modifier
+                },
+            )
 
             SoundscapePanel(copy = copy, state = state, controller = controller, haptics = haptics)
 
@@ -538,11 +596,12 @@ private fun TimerSection(
     state: io.github.boulea7.focusspace.state.FocusUiState,
     controller: FocusController,
     haptics: FocusHaptics,
+    cardModifier: Modifier = Modifier,
 ) {
     val settings = state.settings
     val isBreak = state.frame.kind != null && state.frame.kind != SessionKind.FOCUS
     Column(
-        modifier = Modifier
+        modifier = cardModifier
             .fillMaxWidth()
             .focusGlassSurface(
                 shape = RoundedCornerShape(FocusTokens.RadiusPanel),

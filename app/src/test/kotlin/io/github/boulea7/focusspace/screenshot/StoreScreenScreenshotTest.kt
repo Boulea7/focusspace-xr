@@ -16,6 +16,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.boulea7.focusspace.core.AppLanguage
 import io.github.boulea7.focusspace.i18n.FocusStringsBank
 import io.github.boulea7.focusspace.state.FocusController
+import io.github.boulea7.focusspace.ui.DeskScrollAnchor
 import io.github.boulea7.focusspace.ui.FocusDeskContent
 import io.github.boulea7.focusspace.ui.SoundscapePanel
 import io.github.boulea7.focusspace.ui.StatsWindowContent
@@ -38,30 +39,56 @@ import java.io.FileInputStream
  *   real-desk-running-zh.png     W1 MainPlanarWindow 1120x720dp, Chinese
  *                                default: 25/5 focus block RUNNING (~20:48 left,
  *                                blue ring arc) with five fresh woodfish taps
- *                                (combo x5, 今日 36 击); scroll framed on the
- *                                timer card with the fish count row in view
- *   real-desk-running-en.png     Same W1 state in the complete English locale
- *   real-desk-fish-strike-zh.png Extra evidence frame: the W1 scroll framed on
- *                                the original woodfish pad with the gold strike
- *                                halo / particles / +1 and combo x5
+ *                                (combo x5, 今日 36 击); the TimerSection card is
+ *                                anchor-aligned below the scroll viewport top so
+ *                                its full top rim is visible and the fish count
+ *                                row stays in frame
+ *   real-desk-running-en.png     Same W1 state in the complete English locale;
+ *                                the same layout anchor keeps ZH/EN geometry
+ *                                identical despite different text metrics
+ *   real-desk-fish-strike-zh.png W1 anchor on the WoodfishPad card: the large
+ *                                original woodfish is the visual centre with the
+ *                                今日 36 击 row, the enhanced 连击 x5 badge and
+ *                                the gaze/tap hint. This is the Roborazzi idle
+ *                                settled frame: the gold strike halo / particles
+ *                                / floating +1 are a ~500 ms one-shot animation
+ *                                keyed by fishTapSeq and are not present in the
+ *                                PNG (the persistent strike evidence is the
+ *                                count + combo badge)
+ *   real-desk-fish-controls-zh.png
+ *                                Extra evidence frame: the WoodfishPad anchor
+ *                                on the timbre segmented row, showing 清亮 /
+ *                                低沉 / 引磬轻叮 and the A− / 100% / A+ scale
+ *                                row with its slider (the fish card is ~1238 px
+ *                                tall, taller than the 960 px scroll viewport, so
+ *                                the controls get their own frame instead of
+ *                                shrinking the hero fish)
  *   real-break-breath-zh.png     Break phase: BOX breathing guide mid-inhale
  *                                (吸气 2, inner breath ring) with the guide
- *                                switch and mode segmented control
+ *                                switch and mode segmented control; the timer
+ *                                card uses a tight top inset so the whole break
+ *                                card (including the segmented control) fits
  *   real-soundscape-mix-zh.png   The real five-channel SoundscapePanel at its
  *                                exact in-desk card width (1048dp) with the
- *                                rain + birds mix narrative
+ *                                rain + birds mix narrative and themed blue /
+ *                                warm-grey sliders
  *   real-stats-week-zh.png       W2 independent 720x820dp statistics window
  *                                with a 28-day sample library: 128 min / 6
  *                                tomatoes / 28-day streak / 36 fish taps, the
  *                                near-7-day chart and the December calendar
+ *                                scrolled (anchor) so all six weeks, the today
+ *                                cell and the legend are fully inside the frame
  *
- * The Spatial SDK hosts / locals (`DefaultWindowContainer` /
- * `WindowContainer`, native `Subwindow`, `Augment`,
- * `LocalSpatialNavigator`, haptic CompositionLocals) are intentionally not
- * rendered: the tests target the extracted internal content composables
- * ([FocusDeskContent], [SoundscapePanel], [StatsWindowContent]) which are the
- * exact trees inside the Spatial panels, and the production call sites in
- * `Main.kt` / `FocusDesk.kt` behave unchanged. State comes from
+ * The W1/W2 scroll framing is driven by layout anchors
+ * ([io.github.boulea7.focusspace.ui.DeskScrollAnchor] and
+ * `StatsWindowContent(frameCalendar = true)`) measured after the first layout,
+ * not by locale-fragile fixed pixel offsets. The Spatial SDK hosts / locals
+ * (`DefaultWindowContainer` / `WindowContainer`, native `Subwindow`,
+ * `Augment`, `LocalSpatialNavigator`, haptic CompositionLocals) are
+ * intentionally not rendered: the tests target the extracted internal content
+ * composables ([FocusDeskContent], [SoundscapePanel], [StatsWindowContent])
+ * which are the exact trees inside the Spatial panels, and the production call
+ * sites in `Main.kt` / `FocusDesk.kt` behave unchanged. State comes from
  * [StoreScreenFixtures] through the app's own controller / engine / stats
  * pipeline with an injected clock; every action callback in the hosts is an
  * empty lambda. Run via `./gradlew :app:recordStoreScreens` to write directly
@@ -78,7 +105,13 @@ class StoreScreenScreenshotTest {
             fileName = "real-desk-running-zh.png",
             expectedWidthPx = MAIN_WIDTH_PX,
             expectedHeightPx = MAIN_HEIGHT_PX,
-        ) { DeskCaptureHost(controller, initialScrollYPx = DESK_TIMER_SCROLL_PX) }
+        ) {
+            DeskCaptureHost(
+                controller,
+                anchorSection = DeskScrollAnchor.TIMER_CARD,
+                anchorTopInsetDp = TIMER_ANCHOR_INSET_DP,
+            )
+        }
     }
 
     @Test
@@ -89,7 +122,13 @@ class StoreScreenScreenshotTest {
             fileName = "real-desk-running-en.png",
             expectedWidthPx = MAIN_WIDTH_PX,
             expectedHeightPx = MAIN_HEIGHT_PX,
-        ) { DeskCaptureHost(controller, initialScrollYPx = DESK_TIMER_SCROLL_PX) }
+        ) {
+            DeskCaptureHost(
+                controller,
+                anchorSection = DeskScrollAnchor.TIMER_CARD,
+                anchorTopInsetDp = TIMER_ANCHOR_INSET_DP,
+            )
+        }
     }
 
     @Test
@@ -100,7 +139,30 @@ class StoreScreenScreenshotTest {
             fileName = "real-desk-fish-strike-zh.png",
             expectedWidthPx = MAIN_WIDTH_PX,
             expectedHeightPx = MAIN_HEIGHT_PX,
-        ) { DeskCaptureHost(controller, initialScrollYPx = DESK_FISH_SCROLL_PX) }
+        ) {
+            DeskCaptureHost(
+                controller,
+                anchorSection = DeskScrollAnchor.FISH_CARD,
+                anchorTopInsetDp = FISH_HERO_ANCHOR_INSET_DP,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = MAIN_QUALIFIERS, application = Application::class)
+    fun realDeskFishControlsChinese() {
+        val controller = StoreScreenFixtures.runningDeskController(AppLanguage.ZH_CN)
+        captureStorePng(
+            fileName = "real-desk-fish-controls-zh.png",
+            expectedWidthPx = MAIN_WIDTH_PX,
+            expectedHeightPx = MAIN_HEIGHT_PX,
+        ) {
+            DeskCaptureHost(
+                controller,
+                anchorSection = DeskScrollAnchor.FISH_CONTROLS,
+                anchorTopInsetDp = CONTROLS_ANCHOR_INSET_DP,
+            )
+        }
     }
 
     @Test
@@ -111,7 +173,16 @@ class StoreScreenScreenshotTest {
             fileName = "real-break-breath-zh.png",
             expectedWidthPx = MAIN_WIDTH_PX,
             expectedHeightPx = MAIN_HEIGHT_PX,
-        ) { DeskCaptureHost(controller, initialScrollYPx = BREATH_TIMER_SCROLL_PX) }
+        ) {
+            // The break TimerSection card is nearly the whole 480 dp viewport
+            // tall (ring + switch + mode segmented), so use a tight inset that
+            // keeps the card's top rim and the segmented row both in frame.
+            DeskCaptureHost(
+                controller,
+                anchorSection = DeskScrollAnchor.TIMER_CARD,
+                anchorTopInsetDp = BREAK_ANCHOR_INSET_DP,
+            )
+        }
     }
 
     @Test
@@ -133,7 +204,7 @@ class StoreScreenScreenshotTest {
             fileName = "real-stats-week-zh.png",
             expectedWidthPx = STATS_WIDTH_PX,
             expectedHeightPx = STATS_HEIGHT_PX,
-        ) { StatsCaptureHost(controller) }
+        ) { StatsCaptureHost(controller, frameCalendar = true) }
     }
 
     private fun captureStorePng(
@@ -211,7 +282,11 @@ class StoreScreenScreenshotTest {
 
     /** Host for the 1120x720dp W1 main window content. */
     @Composable
-    private fun DeskCaptureHost(controller: FocusController, initialScrollYPx: Int) {
+    private fun DeskCaptureHost(
+        controller: FocusController,
+        anchorSection: DeskScrollAnchor? = null,
+        anchorTopInsetDp: Int = 16,
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
             FocusDeskContent(
@@ -220,7 +295,8 @@ class StoreScreenScreenshotTest {
                 onOpenStats = { },
                 onToggleLocale = { },
                 onOpenSettings = { },
-                initialScrollYPx = initialScrollYPx,
+                anchorSection = anchorSection,
+                anchorTopInsetDp = anchorTopInsetDp,
             )
         }
     }
@@ -249,12 +325,13 @@ class StoreScreenScreenshotTest {
 
     /** Host for the independent 720x820dp W2 statistics window content. */
     @Composable
-    private fun StatsCaptureHost(controller: FocusController) {
+    private fun StatsCaptureHost(controller: FocusController, frameCalendar: Boolean = false) {
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
             StatsWindowContent(
                 controller = controller,
                 onClose = { },
+                frameCalendar = frameCalendar,
             )
         }
     }
@@ -279,12 +356,15 @@ class StoreScreenScreenshotTest {
         const val SOUNDSCAPE_WIDTH_PX = 2192
         const val SOUNDSCAPE_HEIGHT_PX = 1320
 
-        // Scroll offsets in px at xhdpi (density 2.0). Tuned against the
-        // rendered PNGs: the ConfigPanel card is ~382dp tall, so ~406dp
-        // (812px) aligns the TimerSection card with the scroll viewport top;
-        // the WoodfishPad card starts ~756dp into the column (~1512px).
-        const val DESK_TIMER_SCROLL_PX = 812
-        const val BREATH_TIMER_SCROLL_PX = 812
-        const val DESK_FISH_SCROLL_PX = 1512
+        // Anchor insets (dp below the scroll viewport top) tuned against the
+        // rendered PNGs: the running timer card is ~326dp tall and the fish
+        // hero shows count + 340dp fish + hint, so a 12/8dp inset keeps the
+        // full card rim and the bottom hint in the 480dp viewport; the break
+        // card is nearly viewport-tall, hence a tight 4dp inset; the controls
+        // frame aligns the timbre row at 12dp.
+        const val TIMER_ANCHOR_INSET_DP = 12
+        const val FISH_HERO_ANCHOR_INSET_DP = 8
+        const val BREAK_ANCHOR_INSET_DP = 4
+        const val CONTROLS_ANCHOR_INSET_DP = 12
     }
 }

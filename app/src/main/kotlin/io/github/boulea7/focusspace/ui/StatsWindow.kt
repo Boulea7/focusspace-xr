@@ -12,13 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,10 +29,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.key.onKeyEvent
 import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.IconButton
@@ -68,6 +76,12 @@ fun StatsWindowContent(
     // LocalSpatialNavigator close + controller sync; the JVM screenshot tests
     // pass an empty lambda so this content stays free of Spatial locals.
     onClose: () -> Unit = {},
+    // Test-only store framing: when true, after the first layout the list
+    // scrolls so the month-calendar card (all six weeks, the today cell and
+    // the legend) sits fully inside the 820 dp window viewport instead of the
+    // first frame stopping at scroll=0 with the calendar bottom clipped.
+    frameCalendar: Boolean = false,
+    calendarTopInsetDp: Int = 12,
 ) {
     val state by controller.state.collectAsState()
     val copy = FocusStringsBank.forLocale(state.settings.locale)
@@ -81,6 +95,22 @@ fun StatsWindowContent(
 
     val calendar = remember(viewedYear, viewedMonth, state.log.sessions, today) {
         FocusStats.monthGrid(viewedYear, viewedMonth, state.log.sessions, today)
+    }
+
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    var calendarCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var listCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    LaunchedEffect(frameCalendar, calendarCoords, listCoords) {
+        if (!frameCalendar) return@LaunchedEffect
+        val calendarAnchor = calendarCoords ?: return@LaunchedEffect
+        val listViewport = listCoords ?: return@LaunchedEffect
+        val insetPx = with(density) { calendarTopInsetDp.dp.toPx() }.roundToInt()
+        val visualTop = calendarAnchor.positionInRoot().y - listViewport.positionInRoot().y
+        // LazyColumn applies scroll internally; a raw delta moves the list so
+        // the calendar card lands `insetPx` below the viewport top.
+        val delta = visualTop - insetPx
+        if (kotlin.math.abs(delta) > 0.5f) listState.dispatchRawDelta(delta)
     }
 
     DisposableEffect(Unit) {
@@ -141,9 +171,11 @@ fun StatsWindowContent(
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .onGloballyPositioned { coordinates -> listCoords = coordinates },
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
             ) {
@@ -169,6 +201,11 @@ fun StatsWindowContent(
                     FocusSectionCard(
                         title = copy.calendarTitle,
                         opaque = state.settings.reduceTransparency,
+                        modifier = if (frameCalendar) {
+                            Modifier.onGloballyPositioned { coordinates -> calendarCoords = coordinates }
+                        } else {
+                            Modifier
+                        },
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 MonthNavButton(

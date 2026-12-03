@@ -8,7 +8,9 @@ Draws the project's original warm-wood muyu (electronic wooden fish) mark as a
 language as the in-app Compose Canvas (`WoodfishPad.drawWoodfishBody`):
 vertical wood gradient (#D9A066 -> #C98A4B -> #8F5E33), grain arcs, an
 upper-left softbox highlight, the carved mouth slit with a warm inner edge
-and two end notches, plus a soft contact shadow and a faint gold halo.
+and two end notches. The mark is fish-only on a transparent canvas (no baked
+glow or contact shadow) so the make_icon.py auto-fit crop keeps transparent
+corners around the oval body.
 
 The output is the single source consumed by `tools/make_icon.py`
 (`store/source/icon-source-1024.png` -> store/icon-1024.jpg, the R1001 three
@@ -28,7 +30,7 @@ import math
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageDraw, ImageFilter, ImageOps
+    from PIL import Image, ImageDraw
 except ImportError:  # pragma: no cover - helpful message for creators
     raise SystemExit(
         "ERROR: Pillow is required by tools/make_woodfish_source.py.\n"
@@ -44,8 +46,6 @@ WOOD_MAIN = (201, 138, 75)     # #C98A4B
 WOOD_DARK = (143, 94, 51)      # #8F5E33
 WOOD_DEEP = (110, 69, 37)      # #6E4525
 WOOD_SLIT = (94, 58, 30)       # #5E3A1E
-GOLD = (232, 169, 78)          # #E8A94E
-SHADOW = (110, 69, 37)
 
 
 def lerp(a: int, b: int, t: float) -> int:
@@ -74,15 +74,6 @@ def wood_gradient(width: int, height: int) -> Image.Image:
     return column.resize((width, height), Image.Resampling.BILINEAR)
 
 
-def radial_glow(size: int, color: tuple[int, int, int], max_alpha: int) -> Image.Image:
-    grad = Image.radial_gradient("L").resize((size, size), Image.Resampling.BILINEAR)
-    grad = ImageOps.invert(grad)
-    alpha = grad.point(lambda v: int(v * max_alpha / 255))
-    glow = Image.new("RGBA", (size, size), color + (0,))
-    glow.putalpha(alpha)
-    return glow
-
-
 def draw_woodfish(k: int) -> Image.Image:
     """Render the mark at SIZE*k; coordinates below are final 1024 px units."""
     s = SIZE * k
@@ -105,22 +96,13 @@ def draw_woodfish(k: int) -> Image.Image:
     def X(v: float) -> int:
         return int(round(v * k))
 
-    # ---- Faint warm-gold halo behind the mark ----
-    halo = radial_glow(s, GOLD, 56)
-    img = Image.alpha_composite(img, halo)
-
-    # ---- Soft warm contact shadow ----
-    shadow_layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadow_layer)
-    sh_box = (
-        X(cx - body_w * 0.46),
-        X(top + body_h * 0.86),
-        X(cx + body_w * 0.46),
-        X(top + body_h * 0.86 + body_h * 0.20),
-    )
-    sd.ellipse(sh_box, fill=SHADOW + (96,))
-    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(22 * k))
-    img = Image.alpha_composite(img, shadow_layer)
+    # The icon pipeline (tools/make_icon.py) auto-crops the alpha>=128
+    # bounding box and scales that rectangular crop onto the brand card. The
+    # woodfish body is an oval whose bbox corners stay transparent, so the
+    # source carries the fish artwork only: no full-canvas glow and no baked
+    # contact shadow (a blurred shadow would be sliced by the tight crop and
+    # read as a hard dark bar on the blue card). The in-app WoodfishPad draws
+    # its own contact shadow in Canvas; the icon card supplies the depth.
 
     # ---- Main wooden body: vertical gradient clipped to an oval ----
     bw, bh = X(body_w), X(body_h)

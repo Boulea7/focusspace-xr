@@ -66,6 +66,22 @@ object FocusTokens {
     /** 滑块 / 进度轨道暖灰 rgba(94,82,64,.13)。 */
     val Track: Color = Color(0x215E5240)
 
+    /**
+     * Themed PICO [com.pico.spatial.ui.design.Slider] rail: a stronger warm
+     * hairline than the 13% separator so an 8 dp track keeps its boundary on
+     * the warm glass at store-screenshot / 1–1.5 m viewing distance.
+     */
+    val SliderTrack: Color = Color(0x4D5E5240)
+
+    /**
+     * Disabled-slider fill (e.g. a sound channel switched off): a muted warm
+     * grey that stays legible against the milk card (>= 3:1 for the control
+     * boundary) while clearly not the brand-blue active fill.
+     */
+    val SliderDisabledFill: Color = Color(0xFF8E8471)
+    /** Disabled thumb stays near-white with the library soft shadow. */
+    val SliderDisabledThumb: Color = Color(0xFFFBF8F1)
+
     // ------------------------------------------------------------------
     // 3. 专注主色（蓝）与语义色
     // ------------------------------------------------------------------

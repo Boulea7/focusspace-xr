@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Slider
+import com.pico.spatial.ui.design.SliderColors
+import com.pico.spatial.ui.design.SliderDefaults
 import com.pico.spatial.ui.design.Text
 import io.github.boulea7.focusspace.tokens.FocusTokens
 import io.github.boulea7.focusspace.tokens.focusCardSurface
@@ -207,6 +209,37 @@ fun <T> FocusSegmented(
 }
 
 /**
+ * Branded colors for the PICO [Slider] on the warm white liquid-glass cards.
+ * The library defaults are tuned for dark spatial surfaces (a near-grey rail
+ * and no brand progress), which rendered as a ghost bar in the store frames.
+ * Enabled sliders get the focus-blue fill over the warm hairline rail and a
+ * white thumb; disabled sliders (an off sound channel) keep a legible warm-grey
+ * rail/fill and a near-white thumb instead of the brand blue, so the off state
+ * reads without the control disappearing.
+ */
+@Composable
+private fun focusSliderColors(enabled: Boolean): SliderColors =
+    if (enabled) {
+        SliderDefaults.sliderColors(
+            trackColor = FocusTokens.SliderTrack,
+            progressColor = FocusTokens.Accent,
+            progressHighColor = FocusTokens.AccentPressed,
+            thumbColor = Color.White,
+            thumbHighColor = Color.White,
+            segmentDotColor = FocusTokens.SliderTrack,
+        )
+    } else {
+        SliderDefaults.sliderColors(
+            trackColor = FocusTokens.SliderTrack,
+            progressColor = FocusTokens.SliderDisabledFill,
+            progressHighColor = FocusTokens.TextMuted,
+            thumbColor = FocusTokens.SliderDisabledThumb,
+            thumbHighColor = Color.White,
+            segmentDotColor = FocusTokens.SliderTrack,
+        )
+    }
+
+/**
  * Themed slider with keyboard arrow adjustment (±[keyStep], Shift ×[keyStepLarge]).
  * The PICO Slider also provides its own spatial drag / ray interaction.
  */
@@ -247,6 +280,7 @@ fun FocusSlider(
         valueRange = range,
         onValueChangeFinished = onValueChangeFinished,
         enabled = enabled,
+        colors = focusSliderColors(enabled),
     )
 }
 

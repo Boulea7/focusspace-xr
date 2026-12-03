@@ -80,6 +80,9 @@ fun WoodfishPad(
     controller: FocusController,
     haptics: FocusHaptics,
     modifier: Modifier = Modifier,
+    // Test-only framing anchor attached to the timbre segmented row so the
+    // store controls frame can scroll the 音色 / 缩放 controls into view.
+    controlsAnchorModifier: Modifier = Modifier,
 ) {
     val settings = state.settings
     val reduceMotion = settings.reduceMotion
@@ -230,6 +233,7 @@ fun WoodfishPad(
                 haptics.select(settings.hapticsEnabled)
                 controller.setTimbre(timbre)
             },
+            modifier = controlsAnchorModifier,
             label = { timbre ->
                 when (timbre) {
                     WoodfishTimbre.CLEAR -> copy.timbreClear
