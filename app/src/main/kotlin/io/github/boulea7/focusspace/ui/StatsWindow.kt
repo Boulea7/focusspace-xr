@@ -37,7 +37,6 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.design.icons.outlined.ArrowRight
-import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.focusspace.core.AppLanguage
 import io.github.boulea7.focusspace.core.DateKeys
 import io.github.boulea7.focusspace.core.FocusStats
@@ -62,10 +61,16 @@ import java.util.Locale
  * routed through the controller back stack (which closes this window).
  */
 @Composable
-fun StatsWindowContent(controller: FocusController, rootModifier: Modifier = Modifier) {
+fun StatsWindowContent(
+    controller: FocusController,
+    rootModifier: Modifier = Modifier,
+    // Production call site (inside the Spatial WindowContainer) supplies the
+    // LocalSpatialNavigator close + controller sync; the JVM screenshot tests
+    // pass an empty lambda so this content stays free of Spatial locals.
+    onClose: () -> Unit = {},
+) {
     val state by controller.state.collectAsState()
     val copy = FocusStringsBank.forLocale(state.settings.locale)
-    val navigator = LocalSpatialNavigator.current
     val today = state.stats.today
     val opaqueSurfaces = state.settings.reduceTransparency
 
@@ -131,15 +136,7 @@ fun StatsWindowContent(controller: FocusController, rootModifier: Modifier = Mod
                 }
                 FocusSecondaryButton(
                     text = copy.closeWindow,
-                    onClick = {
-                        runCatching {
-                            navigator.closeWindowContainer(
-                                FocusController.FOCUS_STATS_WINDOW_ID,
-                                FocusController.FOCUS_STATS_WINDOW_ID,
-                            )
-                        }
-                        controller.onStatsClosed()
-                    },
+                    onClick = onClose,
                 )
             }
 

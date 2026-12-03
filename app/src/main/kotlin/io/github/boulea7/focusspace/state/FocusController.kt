@@ -10,6 +10,7 @@ import io.github.boulea7.focusspace.audio.StageCuePlayer
 import io.github.boulea7.focusspace.audio.WoodfishPlayer
 import io.github.boulea7.focusspace.breath.BreathFrame
 import io.github.boulea7.focusspace.breath.BreathTimeline
+import io.github.boulea7.focusspace.core.Clock
 import io.github.boulea7.focusspace.core.ExecutorFlushScheduler
 import io.github.boulea7.focusspace.core.FishStats
 import io.github.boulea7.focusspace.core.FocusLogRepository
@@ -46,7 +47,12 @@ import java.io.File
  * thread; log writes are coalesced onto a daemon single-thread executor by
  * [FocusLogRepository]. Audio players are application-context singletons.
  */
-class FocusController private constructor(private val appContext: Context) {
+class FocusController private constructor(
+    private val appContext: Context,
+    // Production uses the wall clock; the JVM screenshot fixtures inject a
+    // deterministic [Clock] so sample sessions / break phases are reproducible.
+    private val clock: Clock = SystemClock,
+) {
 
     private val settingsStore = FocusSettingsStore(appContext)
 
@@ -55,15 +61,15 @@ class FocusController private constructor(private val appContext: Context) {
         private set
 
     private val logDir: File = File(appContext.filesDir, "focusspace").apply { mkdirs() }
-    private val logStore = FocusLogStore(File(logDir, FOCUS_LOG_FILE), SystemClock)
+    private val logStore = FocusLogStore(File(logDir, FOCUS_LOG_FILE), clock)
     private val flushScheduler = ExecutorFlushScheduler.singleThreadDaemon("focusspace-log-io")
-    private val repository = FocusLogRepository(logStore, SystemClock, flushScheduler)
+    private val repository = FocusLogRepository(logStore, clock, flushScheduler)
 
-    private val engine = PomodoroEngine(settings.focusConfig(), SystemClock)
+    private val engine = PomodoroEngine(settings.focusConfig(), clock)
     private var fish = FishStats(
         initialTapsByDate = repository.log.fishTapsByDate,
         initialBestComboByDate = repository.log.bestComboByDate,
-        clock = SystemClock,
+        clock = clock,
     )
 
     private val mixer = SoundscapeMixer(appContext)
@@ -109,7 +115,7 @@ class FocusController private constructor(private val appContext: Context) {
     /** Registered by the W1 composable with its LocalSpatialNavigator to close W2 on back. */
     var statsCloseAction: (() -> Unit)? = null
 
-    private val _state = MutableStateFlow(buildState(SystemClock.nowMillis()))
+    private val _state = MutableStateFlow(buildState(clock.nowMillis()))
     val state: StateFlow<FocusUiState> = _state.asStateFlow()
 
     init {
@@ -129,12 +135,22 @@ class FocusController private constructor(private val appContext: Context) {
         publish()
     }
 
+    /**
+     * Screenshot-fixture hook: run one synchronous tick against the injected
+     * [clock] — the exact body of the production 200 ms Handler runnable. The
+     * JVM screenshot tests drive real focus/break transitions and breath frames
+     * deterministically this way instead of waiting on wall time or a Looper.
+     */
+    internal fun tickOnceForScreenshot() {
+        tick()
+    }
+
     // ==================================================================
     // Tick + engine events
     // ==================================================================
 
     private fun tick() {
-        val now = SystemClock.nowMillis()
+        val now = clock.nowMillis()
         val events = engine.tick(now)
         if (events.isNotEmpty()) handleEngineEvents(events)
         publish(now)
@@ -221,7 +237,7 @@ class FocusController private constructor(private val appContext: Context) {
 
     fun startFocus() {
         if (engine.state.status != PomodoroStatus.READY) return
-        val now = SystemClock.nowMillis()
+        val now = clock.nowMillis()
         engine.start(now)
         blockFishTaps = 0
         confirmEndOpen = false
@@ -231,14 +247,14 @@ class FocusController private constructor(private val appContext: Context) {
 
     fun pauseFocus() {
         if (engine.state.status != PomodoroStatus.RUNNING) return
-        engine.pause(SystemClock.nowMillis())
+        engine.pause(clock.nowMillis())
         runCatching { mixer.pauseAll() }
         publish()
     }
 
     fun resumeFocus() {
         if (engine.state.status != PomodoroStatus.PAUSED) return
-        engine.resume(SystemClock.nowMillis())
+        engine.resume(clock.nowMillis())
         runCatching { mixer.syncFromSettings(settings, fade = true) }
         publish()
     }
@@ -260,14 +276,14 @@ class FocusController private constructor(private val appContext: Context) {
     }
 
     fun confirmEndEarly() {
-        val events = engine.endFocusEarly(SystemClock.nowMillis())
+        val events = engine.endFocusEarly(clock.nowMillis())
         confirmEndOpen = false
         handleEngineEvents(events)
         publish()
     }
 
     fun skipBreak() {
-        val events = engine.skipBreak(SystemClock.nowMillis())
+        val events = engine.skipBreak(clock.nowMillis())
         handleEngineEvents(events)
         publish()
     }
@@ -284,7 +300,7 @@ class FocusController private constructor(private val appContext: Context) {
 
     /** One woodfish tap from any channel (gaze-pinch / controller / K / Space). */
     fun tapWoodfish() {
-        val now = SystemClock.nowMillis()
+        val now = clock.nowMillis()
         val result = fish.tap(now)
         lastFishCombo = result.combo
         lastFishTapAtMs = now
@@ -575,7 +591,7 @@ class FocusController private constructor(private val appContext: Context) {
     // State snapshot
     // ==================================================================
 
-    private fun publish(now: Long = SystemClock.nowMillis()) {
+    private fun publish(now: Long = clock.nowMillis()) {
         _state.value = buildState(now)
     }
 
@@ -649,5 +665,16 @@ class FocusController private constructor(private val appContext: Context) {
         /** The shared singleton; only valid after [start]. */
         val shared: FocusController
             get() = instance ?: error("FocusController.start() was not called")
+
+        /**
+         * Build a standalone controller for the JVM screenshot tests with an
+         * injectable [Clock]. Unlike [start] this does not install the process
+         * singleton and does not post the 200 ms tick loop; the fixtures drive
+         * transitions via [FocusController.tickOnceForScreenshot]. The Android
+         * context is the Robolectric Application, so SharedPreferences,
+         * filesDir and the audio shadow pipeline are the real ones.
+         */
+        internal fun createForScreenshot(appContext: Context, clock: Clock): FocusController =
+            FocusController(appContext, clock)
     }
 }

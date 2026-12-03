@@ -15,6 +15,7 @@ import com.pico.spatial.ui.foundation.dsl.WindowContainer
 import com.pico.spatial.ui.foundation.dsl.WindowContainerSize
 import com.pico.spatial.ui.foundation.dsl.WorldScale
 import com.pico.spatial.ui.platform.LocalControllerHapticConfiguration
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ fun mainApp(scope: SpatialAppScope) = with(scope) {
         worldScale = WorldScale.Dynamic,
         enableMaterialBackground = true,
     ) {
+        val statsNavigator = LocalSpatialNavigator.current
         // SPEC §5.7/§6: W2 stats keeps 640x720 dp minimum so the four tiles,
         // 7-day chart and month calendar never collapse.
         val statsConstraints = Modifier.windowConstraints(
@@ -81,7 +83,21 @@ fun mainApp(scope: SpatialAppScope) = with(scope) {
                 LocalControllerHapticConfiguration provides ZeroHoverBuzzHapticConfiguration,
             ) {
                 FocusScaledContent(FocusController.shared) {
-                    StatsWindowContent(FocusController.shared, rootModifier = statsConstraints)
+                    StatsWindowContent(
+                        controller = FocusController.shared,
+                        rootModifier = statsConstraints,
+                        // Same close route the StatsWindow close button used
+                        // before the content was extracted for JVM screenshots.
+                        onClose = {
+                            runCatching {
+                                statsNavigator.closeWindowContainer(
+                                    FocusController.FOCUS_STATS_WINDOW_ID,
+                                    FocusController.FOCUS_STATS_WINDOW_ID,
+                                )
+                            }
+                            FocusController.shared.onStatsClosed()
+                        },
+                    )
                 }
             }
         }

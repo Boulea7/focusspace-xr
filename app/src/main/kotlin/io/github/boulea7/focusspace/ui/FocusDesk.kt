@@ -180,72 +180,22 @@ fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
             },
     ) {
         // ---- Main glass console ----
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp)
-                .focusGlassSurface(
-                    shape = RoundedCornerShape(FocusTokens.RadiusWindow),
-                    fill = FocusTokens.GlassWindow,
-                    opaque = state.settings.reduceTransparency,
-                )
-                .padding(FocusTokens.WindowPadding),
-            verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
-        ) {
-            TopBar(
-                copy = copy,
-                statsOpen = state.statsOpen,
-                langLabel = if (state.settings.locale == io.github.boulea7.focusspace.core.AppLanguage.ZH_CN) {
-                    copy.langLabelEnglish
-                } else {
-                    copy.langLabelChinese
-                },
-                onOpenStats = { openStatsWindow() },
-                onToggleLocale = {
-                    haptics.select(state.settings.hapticsEnabled)
-                    controller.toggleLocale()
-                },
-                onOpenSettings = {
-                    haptics.select(state.settings.hapticsEnabled)
-                    controller.openSettings()
-                },
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
-            ) {
-                val recoveryCode = state.recoveryCode
-                if (recoveryCode != null) {
-                    RecoveryBanner(code = recoveryCode, copy = copy, onDismiss = controller::dismissRecoveryBanner)
-                }
-
-                ConfigPanel(copy = copy, state = state, controller = controller, haptics = haptics)
-
-                if (state.coachVisible) {
-                    CoachHint(copy = copy, onDismiss = controller::dismissCoach)
-                }
-
-                TimerSection(copy = copy, state = state, controller = controller, haptics = haptics)
-
-                WoodfishPad(copy = copy, state = state, controller = controller, haptics = haptics)
-
-                SoundscapePanel(copy = copy, state = state, controller = controller, haptics = haptics)
-
-                Text(
-                    text = copy.keyboardHint,
-                    fontSize = FocusTokens.CaptionSize,
-                    fontWeight = FocusTokens.WeightMedium,
-                    color = FocusTokens.TextMuted,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-            }
-
-            BottomControlBar(copy = copy, state = state, controller = controller, haptics = haptics)
-        }
+        // The exact console tree is extracted into [FocusDeskContent] so the
+        // JVM screenshot tests render it without the Spatial navigator local /
+        // window hosts; this call site keeps the production wiring unchanged.
+        FocusDeskContent(
+            controller = controller,
+            haptics = haptics,
+            onOpenStats = { openStatsWindow() },
+            onToggleLocale = {
+                haptics.select(state.settings.hapticsEnabled)
+                controller.toggleLocale()
+            },
+            onOpenSettings = {
+                haptics.select(state.settings.hapticsEnabled)
+                controller.openSettings()
+            },
+        )
 
         // ---- End-session confirmation card ----
         if (state.confirmEndOpen) {
@@ -319,6 +269,94 @@ fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+/**
+ * The exact interior tree of the W1 MainPlanarWindow glass panel: the top
+ * bar, the scrollable configuration / timer-ring / woodfish / soundscape
+ * sections and the pinned bottom CTA. It deliberately contains no Spatial SDK
+ * window host (`Subwindow` / `Augment` / `WindowContainer`) and reads no
+ * Spatial CompositionLocal, so the JVM screenshot tests can render the real
+ * tree under Robolectric with sample [FocusController] state and empty action
+ * lambdas. Production [FocusDesk] calls this with its real navigator-backed
+ * callbacks; behavior is unchanged.
+ *
+ * [initialScrollYPx] seeds the shared scroll column (pixels at the test
+ * density) so store frames can land on the timer / woodfish / mixer sections;
+ * the production call uses the default top position.
+ */
+@Composable
+internal fun FocusDeskContent(
+    controller: FocusController,
+    haptics: FocusHaptics,
+    onOpenStats: () -> Unit,
+    onToggleLocale: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    initialScrollYPx: Int = 0,
+) {
+    val state by controller.state.collectAsState()
+    val copy = FocusStringsBank.forLocale(state.settings.locale)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(12.dp)
+            .focusGlassSurface(
+                shape = RoundedCornerShape(FocusTokens.RadiusWindow),
+                fill = FocusTokens.GlassWindow,
+                opaque = state.settings.reduceTransparency,
+            )
+            .padding(FocusTokens.WindowPadding),
+        verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+    ) {
+        TopBar(
+            copy = copy,
+            statsOpen = state.statsOpen,
+            langLabel = if (state.settings.locale == io.github.boulea7.focusspace.core.AppLanguage.ZH_CN) {
+                copy.langLabelEnglish
+            } else {
+                copy.langLabelChinese
+            },
+            onOpenStats = onOpenStats,
+            onToggleLocale = onToggleLocale,
+            onOpenSettings = onOpenSettings,
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState(initial = initialScrollYPx)),
+            verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+        ) {
+            val recoveryCode = state.recoveryCode
+            if (recoveryCode != null) {
+                RecoveryBanner(code = recoveryCode, copy = copy, onDismiss = controller::dismissRecoveryBanner)
+            }
+
+            ConfigPanel(copy = copy, state = state, controller = controller, haptics = haptics)
+
+            if (state.coachVisible) {
+                CoachHint(copy = copy, onDismiss = controller::dismissCoach)
+            }
+
+            TimerSection(copy = copy, state = state, controller = controller, haptics = haptics)
+
+            WoodfishPad(copy = copy, state = state, controller = controller, haptics = haptics)
+
+            SoundscapePanel(copy = copy, state = state, controller = controller, haptics = haptics)
+
+            Text(
+                text = copy.keyboardHint,
+                fontSize = FocusTokens.CaptionSize,
+                fontWeight = FocusTokens.WeightMedium,
+                color = FocusTokens.TextMuted,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+
+        BottomControlBar(copy = copy, state = state, controller = controller, haptics = haptics)
     }
 }
 

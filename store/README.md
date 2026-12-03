@@ -85,6 +85,101 @@ The script uses the bundled OFL font `../tools/fonts/NotoSansSC-VF.ttf`
 renders deterministically offline. Outputs are re-encoded below the 5 MiB limit
 and checked for exact pixel dimensions.
 
+## Regenerate the real Compose screens on the JVM
+
+`store/screens/real-*.png` are **real renders of the app's own Compose UI** on
+the JVM, produced by Roborazzi 1.49.0 + `roborazzi-compose` 1.49.0 on
+Robolectric 4.18.1 (NATIVE Skia graphics) with `androidx.test:core` 1.6.1.
+All four artifacts are `testImplementation` only and never reach the APK.
+
+The Spatial SDK window hosts and CompositionLocals (`DefaultWindowContainer` /
+`WindowContainer`, the native `Subwindow` and `Augment`,
+`LocalSpatialNavigator`, the controller-haptic local) do not exist on the JVM,
+so the window interiors were extracted into renderable composables without
+changing the production call sites:
+
+- `ui/FocusDesk.kt` → `internal fun FocusDeskContent(...)` is the exact W1
+  glass console tree (top bar, scrollable config / timer / woodfish /
+  soundscape sections, pinned CTA); `FocusDesk` keeps the navigator, haptics,
+  keyboard map, Subwindow and Augment wiring.
+- `ui/StatsWindow.kt` → `StatsWindowContent(controller, rootModifier, onClose)`
+  no longer reads `LocalSpatialNavigator` itself; `Main.kt` passes the real
+  navigator close route from inside the W2 `WindowContainer`.
+- `ui/SoundscapePanel.kt` was already a standalone content composable.
+
+The tests (`../app/src/test/kotlin/io/github/boulea7/focusspace/screenshot/`)
+feed sample state through the app's real `FocusController` public intents and
+the real Pomodoro / `FocusStats` pipeline with an injected deterministic clock
+(`StoreScreenFixtures`); the Robolectric Application only backs
+SharedPreferences / filesDir / audio shadows. Every action callback in the
+capture hosts is an empty lambda. PNG dimensions are verified by parsing the
+IHDR chunk (not `BitmapFactory`, which trips Robolectric's FileDescriptor
+interceptor on JDK 21) and asserted against the qualifier-derived pixel size.
+
+```sh
+# Render only the six store-screen tests straight into store/screens/.
+# The first dependency resolution may need the network once; afterwards the
+# artifacts are cached and --offline works.
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --offline :app:recordStoreScreens
+
+# The same six tests also run as part of the full gate; that task writes the
+# PNGs under app/build/store-screens so a normal test run never mutates the
+# tracked store assets:
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --offline assembleDebug testDebugUnitTest
+```
+
+Panel sizes are read from the real window declarations: the W1
+`MainPlanarWindow` default size is `1120x720 dp` in
+`../app/src/main/AndroidManifest.xml`
+(`pico.spatial.windowcontainer.defaultsize`), and the W2 statistics
+`WindowContainer` is `720x820 dp` in `../app/src/main/kotlin/.../Main.kt`.
+All captures use the `xhdpi` qualifier (density 2.0 → dp sizes render at 2x
+pixels). The standalone soundscape host is `1096x660 dp` with a 24 dp padding
+around the card, so the card itself keeps its exact in-desk width
+`1120 − 2·12 (outer padding) − 2·24 (window padding) = 1048 dp`.
+
+| File | PNG size | Frame | Screen / sample state |
+| --- | --- | --- | --- |
+| `screens/real-desk-running-zh.png` | 2240×1440 | W1 1120×720 dp, scroll on the timer card | Chinese default; 25/5 focus block RUNNING at `20:48` with the blue progress arc,「专注中」「第 1 / 4 轮」; woodfish row「今日 36 击」+「连击 x5」; pinned「暂停 / 结束」 |
+| `screens/real-desk-running-en.png` | 2240×1440 | same W1 frame, English locale | Complete English copy: `Focusing`, `Round 1 / 4`, `36 taps today`, `Combo x5`, `Pause / End`; the locale toggle shows the target language `中` |
+| `screens/real-desk-fish-strike-zh.png` | 2240×1440 | W1 scrolled to the woodfish card (`DESK_FISH_SCROLL_PX`) | Original warm-wood Canvas wooden fish with grain / mouth slit / contact shadow,「今日 36 击」and the enhanced gold「连击 x5」badge, hint「注视木鱼，捏合或按 K 敲击」 |
+| `screens/real-break-breath-zh.png` | 2240×1440 | W1 timer card in break phase (`DESK_TIMER_SCROLL_PX`) | Real completed 25 min focus → auto 5 min break; BOX `4-4-4-4` guide on, parked 2.8 s into inhale:「吸气 2」, break countdown `04:58`,「短休」, inner breath ring, mode segmented control,「跳过休息」 |
+| `screens/real-soundscape-mix-zh.png` | 2192×1320 | SoundscapePanel at its real 1048 dp card width | Five-channel mix: 雨 40% and 林鸟 50% enabled (blue switches/glyphs/percent), 风 / 白噪 / 棕噪 off at 50% (warm-grey disabled rows) |
+| `screens/real-stats-week-zh.png` | 1440×1640 | W2 720×820 dp | 28-day sample library through the real stats pipeline: tiles `128` 今日专注分钟 / `6` 今日番茄 / `28` 连续打卡天 / `36` 今日木鱼击; near-7-day chart `25 / 50 / 1 / 40 / 75 / 30 / 128` with today's solid bar; December 2026 month grid with tier fills and check marks |
+
+Framing for the scrolled W1 frames is tuned by the `DESK_TIMER_SCROLL_PX` /
+`BREATH_TIMER_SCROLL_PX` / `DESK_FISH_SCROLL_PX` constants in
+`StoreScreenScreenshotTest.kt` (scroll pixels at xhdpi); adjust them after UI
+layout changes and re-run the task. The woodfish gold halo / particles and the
+floating `+1` are a ~500 ms one-shot animation keyed by `fishTapSeq`;
+Roborazzi's idle capture resolves that transient to its settled frame, so the
+fish frames pin the persistent strike evidence (the `连击 x5` badge and the
+today count) instead.
+
+Three version/runtime pitfalls are encoded in the build and must not regress:
+
+- `app/src/test/resources/robolectric.properties` sets `graphicsMode=NATIVE`;
+  without the real native Skia runtime Roborazzi silently outputs its
+  hierarchy-dump diagram instead of a real Compose render (the tests still
+  pass).
+- Roborazzi / roborazzi-compose stay on `1.49.0` with Robolectric `4.18.1`
+  and `androidx.test:core` `1.6.1` (all `testImplementation`). Roborazzi 1.8x
+  ships Kotlin 2.3 metadata that this repo's Kotlin 2.1.20 compiler cannot
+  read. The Test tasks pass `--add-opens java.base/java.io|java.lang|java.util=ALL-UNNAMED`
+  for JDK 21 Robolectric reflection, and
+  `testOptions.unitTests.isIncludeAndroidResources = true` is required for the
+  merged manifest/resources.
+
+The committed `poster-2560x1440.jpg` / `detail-1.jpg` /
+`square-poster-1024.jpg` are still composited by `tools/make_poster.py` from
+its built-in script mock (this repo's poster script takes a single
+`--screenshot` override); the `real-*.png` screens are the verified real-UI
+source for the next poster/detail pass or a headset-free store update.
+
 ## Before submission
 
 1. Replace `detail-1.jpg` (and add `detail-2.jpg` … `detail-7.jpg` as needed)
