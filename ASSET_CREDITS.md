@@ -80,12 +80,16 @@ UI 提交反馈（选择 / 点击 / 关闭 / 成功）可使用 PICO Spatial SDK
   生成 `store/icon-1024.jpg`、`app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png`、
   `drawable/icon_3d_layer_{0,1,2}.png` 与 `icon_3d_sdf_{0,1,2}.png`、
   `values/drawables_3d.xml`，脚本内置 PXRC-R1001 内切圆 alpha=255 红线校验。
-- `store/poster-2560x1440.jpg`、`store/detail-1.jpg`、`store/square-poster-1024.jpg`
-  由 `tools/make_poster.py` 基于上述木鱼图标与 FocusSpace 界面语言离线渲染
-  （脚本内的 W1/W2 界面为原创绘制的品牌 mock，非真机截图）；字体使用
-  `tools/fonts/` 内 OFL 字体（Noto Sans SC，SIL OFL 1.1）。
-  提交 Vibe Lab / Space Program 前，`store/detail-1.jpg` 等详情图应替换为
-  PICO Space Pro 真机 2560×1440 截图（可用 `--screenshot` 传入），见
+- `store/poster-2560x1440.jpg` 与 `store/detail-1.jpg` 由 `tools/make_poster.py`
+  以 `--screenshot store/screens/real-desk-fish-strike-zh.png` 合成，嵌入的是
+  应用自身 Compose UI 在 JVM 上的真实渲染帧（Roborazzi 产出的
+  `store/screens/real-*.png`，共 7 张，均为仓库内跟踪文件）；
+  `store/square-poster-1024.jpg` 为品牌图标锁定图。不带 `--screenshot` 运行
+  脚本时，才使用脚本内置的原创 W1/W2 品牌 mock 作为回退。上述渲染帧是 JVM
+  渲染而非 PICO Space Pro 头显真机截图；字体使用 `tools/fonts/` 内 OFL 字体
+  （Noto Sans SC，SIL OFL 1.1）。
+  提交 Vibe Lab / Space Program 前，`store/detail-1.jpg` 等详情图仍应替换 /
+  扩充为 PICO Space Pro 真机 2560×1440 截图（可用 `--screenshot` 传入），见
   `store/README.md`。
 - PICO 6.3.4 内置 `PicoIcons`（Gear / Grid 等）为平台 SDK 自带图标集，随
   PICO Spatial SDK EULA 提供，不在本仓再分发。

@@ -34,22 +34,46 @@
 
 ## 截图
 
-当前仓库内的画面为管线脚本渲染的界面示意（`tools/make_poster.py`，原创图形、
-无第三方品牌素材），正式上架前由使用者本人在 Space Pro 上截取真机画面替换。
-真机截图位（建议 2560×1440，放入 `docs/screenshots/` 并在本节补图）：
+`store/screens/` 内 7 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
+（Roborazzi 1.49.0 + Robolectric 4.18.1 NATIVE Skia，由 `:app:recordStoreScreens`
+生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 运行中
+中英、木鱼敲击与控件、休息呼吸、五轨混音与 W2 统计周历。它们是 Compose JVM
+渲染帧，**不是 PICO Space Pro 头显真机截图**。
 
-- `docs/screenshots/w1-desk.png` — W1 专注舱主面板：计时环、电子木鱼、五轨声景
-- `docs/screenshots/w2-stats.png` — W2 专注统计：四大数字、近 7 天柱状图、月历打卡
-- `docs/screenshots/breathing.png` — 休息呼吸引导相位环与轻铃
-- `docs/screenshots/settings.png` — 设置：语言、字号、透明度、提示音
+| W1 运行中 · 中文（2240×1440） | W1 Running · English（2240×1440） |
+| --- | --- |
+| ![W1 专注舱运行中中文](store/screens/real-desk-running-zh.png) | ![W1 running English](store/screens/real-desk-running-en.png) |
+| [`real-desk-running-zh.png`](store/screens/real-desk-running-zh.png)：25/5 专注 RUNNING、进度环、第 1/4 轮、木鱼今日 36 击与连击 x5 | [`real-desk-running-en.png`](store/screens/real-desk-running-en.png)：同一帧状态的完整英文 locale |
 
-已生成的商店物料（标题「专注舱」）：
+| 木鱼敲击帧（2240×1440） | 木鱼音色 / 缩放控件（2240×1440） |
+| --- | --- |
+| ![原创暖木电子木鱼敲击帧](store/screens/real-desk-fish-strike-zh.png) | ![木鱼三种音色与缩放行](store/screens/real-desk-fish-controls-zh.png) |
+| [`real-desk-fish-strike-zh.png`](store/screens/real-desk-fish-strike-zh.png)：原创暖木 Canvas 木鱼与「连击 x5」徽章 | [`real-desk-fish-controls-zh.png`](store/screens/real-desk-fish-controls-zh.png)：清亮 / 低沉 / 引磬三音色与 A−/A+ 缩放行 |
+
+| 休息呼吸引导（2240×1440） | 五轨声景混音（2192×1320） |
+| --- | --- |
+| ![休息呼吸方块模式相位环](store/screens/real-break-breath-zh.png) | ![五轨可混音声景面板](store/screens/real-soundscape-mix-zh.png) |
+| [`real-break-breath-zh.png`](store/screens/real-break-breath-zh.png)：完成 25 分钟专注后的 5 分钟短休、方块 4-4-4-4 相位环 | [`real-soundscape-mix-zh.png`](store/screens/real-soundscape-mix-zh.png)：雨 40%、林鸟 50% 开启，五轨独立开关与音量 |
+
+| W2 专注统计 · 周历（1440×1640） |
+| --- |
+| ![W2 统计窗口四大数字与月历](store/screens/real-stats-week-zh.png) |
+| [`real-stats-week-zh.png`](store/screens/real-stats-week-zh.png)：今日分钟 / 番茄 / 连续天数 / 木鱼数、近 7 天柱状图与 2026 年 12 月完整月历 |
+
+头显真机截图（建议 2560×1440）、<3 分钟真实实录与 30 分钟 soak 报告仍按
+[`docs/SPEC.md`](docs/SPEC.md) §11.4 由使用者本人在 Space Pro 上执行；仓库目前
+没有 `docs/screenshots/` 目录，也没有任何真机验收记录，本节不代表真机验收结论。
+
+已生成的商店物料（标题「专注舱」；宽海报与 `detail-1.jpg` 已用上面的木鱼真实
+渲染帧 `real-desk-fish-strike-zh.png` 经 `tools/make_poster.py --screenshot`
+合成）：
 
 | 宽海报 2560×1440 | 电子木鱼详情图 2560×1440 |
 | --- | --- |
 | ![FocusSpace 宽海报](store/poster-2560x1440.jpg) | ![电子木鱼详情图](store/detail-1.jpg) |
 
-方海报（1024×1024）与图标见 [`store/`](store/README.md)。
+方海报（1024×1024）与图标见 [`store/`](store/README.md)；`detail-2..7` 的补齐
+与真机截图替换计划见 [`store/README.md`](store/README.md)。
 
 ## 环境前置
 
@@ -67,8 +91,10 @@
 ## 构建与测试
 
 ```sh
-# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（104 个，含落盘并发/恢复、
-# 呼吸时序、i18n 中英字段 parity、Manifest 零权限门禁、音频再生成字节比对）
+# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（14 个测试类、111 个用例，
+# XML 汇总 0 failures / 0 errors / 0 skipped；含落盘并发/恢复、呼吸时序、
+# i18n 中英字段 parity、Manifest 零权限门禁、音频再生成字节比对与
+# Roborazzi Compose 商店渲染测试）
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline assembleDebug testDebugUnitTest
@@ -87,9 +113,10 @@ ANDROID_HOME=$HOME/Library/Android/sdk \
 python3 -I tools/vibelab_check.py . \
   --apk app/build/outputs/apk/release/app-release-unsigned.apk
 
-# Spatial 人体工学 / 反模式静态门禁（SP-ERG-002 控件间距等）
-node /path/to/pico-space-pro-kit-claude/tools/spatial-lint/cli.mjs \
-  /path/to/focusspace-xr --strict
+# Spatial 人体工学 / 反模式静态门禁（SP-ERG-002 控件间距等；spatial-lint
+# 位于矩阵仓 pico-space-pro-kit-claude，不在本仓 tools/ 内）
+node "$HOME/Developer/Personal/pico-space-pro-kit-claude/tools/spatial-lint/cli.mjs" \
+  "$HOME/Developer/Personal/focusspace-xr" --strict
 ```
 
 `tools/vibelab_check.py` 自带测试：`python3 -I tools/test_vibelab_check.py`
@@ -150,11 +177,13 @@ python3 -m venv .venv && .venv/bin/pip install pillow
 PY=.venv/bin/python
 $PY -I tools/make_woodfish_source.py   # 原创木鱼 1024 透明源 store/source/
 $PY -I tools/make_icon.py --accent '#2E5BFF'
-# 默认参数即渲染仓库内提交的「专注舱 / FocusSpace」宽海报、详情图与 1024 方海报
+# 不带 --screenshot 时渲染脚本内置的 FocusSpace 品牌 mock（回退用途）：
 $PY -I tools/make_poster.py
-# 换文案或接入真机截图时再传参，例如：
-# $PY -I tools/make_poster.py --screenshot docs/screenshots/w1-desk.png \
-#   --title "专注舱" --title-en "FocusSpace"
+# 复现仓库内已提交的宽海报与 detail-1（嵌入真实 Compose 渲染帧）：
+$PY -I tools/make_poster.py \
+  --screenshot store/screens/real-desk-fish-strike-zh.png \
+  --title "专注舱" --title-en "FocusSpace"
+# 接入头显真机截图时把路径换成捕获文件，例如 ~/captures/w1-desk-2560x1440.png
 ```
 
 `make_poster.py` 默认产出 `store/poster-2560x1440.jpg`、`store/detail-1.jpg`
@@ -162,12 +191,15 @@ $PY -I tools/make_poster.py
 启动器 PNG 与 `app/src/main/res/` 下的 PXRC-R1001 三层图标 / SDF 掩码 /
 `drawables_3d.xml`，并校验内接圆不透明红线。
 
-`store/detail-1.jpg` 当前是脚本渲染的 FocusSpace 界面 mock；正式提交 Vibe Lab /
-Space Program 前，需由使用者本人在 Space Pro 上截取 2560×1440 真机画面，用
-`make_poster.py --screenshot <capture>` 替换并按叙事顺序补充 detail-2..7
-（见 [`store/README.md`](store/README.md)）。`vibelab.yaml` 中的 Space Program
-参赛前缀、App ID、云端提交与最终表单提交均由使用者本人完成；本仓库不配置
-远端、不自动 push。
+已提交的 `store/poster-2560x1440.jpg` 与 `store/detail-1.jpg` 由
+`make_poster.py --screenshot store/screens/real-desk-fish-strike-zh.png`
+合成，嵌入的是应用真实 Compose UI 的 JVM 渲染帧（见上文「截图」），不是脚本
+内置 mock；脚本不带 `--screenshot` 运行时才渲染自带 mock 作为回退。这些帧
+并非头显真机截图；正式提交 Vibe Lab / Space Program 前，仍需由使用者本人在
+Space Pro 上截取 2560×1440 真机画面，用 `make_poster.py --screenshot <capture>`
+替换 detail-1 并按叙事顺序补充 detail-2..7（见 [`store/README.md`](store/README.md)）。
+`vibelab.yaml` 中的 Space Program 参赛前缀、App ID、云端提交与最终表单提交
+均由使用者本人完成；本仓库当前未配置 Git 远端，自动化流程不建仓、不 push。
 
 ## 仓库结构
 
@@ -182,7 +214,7 @@ app/src/main/kotlin/io/github/boulea7/focusspace/
   platform/    FocusApplication、LaunchActivity（OnBackInvoked）
   spatial/     PICO 触觉 / 空间音频适配
   i18n/        中英双语 FocusStrings 表
-app/src/test/  JVM 单元测试（104）
+app/src/test/  JVM 单元测试（14 个测试类 / 111 个用例，全绿）
 tools/         vibelab_check、make_icon、make_poster、make_woodfish_source、
                gen_audio、gen_woodfish、rename_package 与规则 JSON
 store/         提交物料（图标 / 海报 / 详情图 / 源图）
