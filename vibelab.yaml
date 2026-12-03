@@ -1,74 +1,77 @@
 # =============================================================================
-# VibeLab Starter — PICO Vibe Lab submission manifest
+# FocusSpace 专注舱 — PICO Vibe Lab / PICO Space Program submission manifest
 # -----------------------------------------------------------------------------
-# This file is read by the official `@picoxr/pico-release-cli-cn` (vibelab.yaml)
-# and by the starter checker `tools/vibelab_check.py` (rules encoded in
-# tools/vibelab_rules.json + docs/VIBELAB_RULES.md, evidence baseline 2026-12-04).
-#
-# THIS IS A TEMPLATE MANIFEST. Every line marked TODO must be reviewed and filled
-# with YOUR real, truthful information before you submit. The AI tool/model
-# fields are user-visible on Vibe Lab and must describe the actual production
-# toolchain of YOUR fork — never copy the template author's values blindly.
+# Read by the official `@picoxr/pico-release-cli-cn` (vibelab.yaml) and by the
+# repo checker `tools/vibelab_check.py` (rules in tools/vibelab_rules.json +
+# docs/VIBELAB_RULES.md, evidence baseline 2026-12-04).
 #
 # The official CLI strips the team-extension keys (build.working_dir, command,
 # apk_path, abi, min/compile/target_sdk, page_size_kb and the whole `spatial`
 # section); they are consumed by this repo's CI and checker only.
+#
+# The Space Program prefix on app.description's first line is the team's agreed
+# contest marker; the final contest eligibility / form submission is completed
+# by the maintainer from the public repository.
 # =============================================================================
 
 app:
   # `pico-release-cli add` writes the numeric App ID here after creating the
-  # cloud draft. Leave null for a fresh fork.
+  # cloud draft. Leave null for the first submission.
   id: null
-  # TODO(创作者): 你的作品名称，1-50 字符。模板默认名仅用于演示。
-  name: "Hello Space"
-  # TODO(创作者): 一句话简介，1-80 字符；写清“谁 + 什么场景 + 空间独有能力 + 结果”。
-  slogan: "最小高质量 PICO Spatial Compose 起点：主窗口与第二窗口多窗协同。"
+  name: "FocusSpace 专注舱"
+  slogan: "PICO Space Pro 空间专注舱：番茄钟、五轨白噪音与可交互电子木鱼，完全离线。"
   # 1-1000 字符；Markdown 仅允许 H1-H3、加粗、有序/无序列表、超链接、代码块。
-  # 首行按团队既定口径保留 Space Program 参赛前缀；若不参赛请删除首行
-  # （该前缀位置在官方赛规 PDF/表单中尚未逐字证实，提交前以当期表单/FAQ 为准）。
+  # 首行保留 Space Program 参赛前缀。
   description: |
     【PICO Space Program 参赛作品】
-    VibeLab Starter 是一个可直接 Fork 的最小高质量 PICO Spatial Compose 模板，已对齐 Vibe Lab 云打包规则：JDK 17、Gradle 8.13、AGP 8.13.x、compile/target SDK 35、minSdk 32、仅 arm64-v8a、16 KB 页对齐、PXRC-Package-R1001 三层图标。
-    - 干净的白色液态玻璃界面，默认简体中文，可一键切换 English
-    - 主窗口 + 独立第二窗口 + 右侧 Subwindow，状态实时同步，演示赛事要求的多窗口能力
-    - 60dp 注视/捏合热区、16dp 控件间距、减少透明度开关、手柄返回拦截、触觉与空间音效反馈
-    - 内置改包名脚本与图标/海报生成管线，Fork 后五分钟即可走到提交
-    Fork 后按 README 的五分钟路径填写本文件、替换 store/ 物料并提交你的 Commit。
+    FocusSpace 专注舱是面向 PICO Space Pro 的空间专注工具，把番茄钟、可混音白噪音与原创电子木鱼放进同一扇白色液态玻璃空间窗口；完全离线、无账号、无数据收集、不申请网络权限。
+    - 番茄钟：25/5、50/10 预设与 1–120 分钟自定义，每 4 个专注块一次长休
+    - 五轨声景：雨、林鸟、风（CC0）与白噪、棕噪（脚本合成），独立开关、音量与淡入淡出
+    - 电子木鱼：注视木鱼捏合即敲击，合成木鱼声、回弹、暖金光效、短触觉、计数与 2 秒连击
+    - 休息呼吸引导：方块 4-4-4-4、4-7-8、共振模式与相位切换轻铃（复用 Cloudbreath 纯 Kotlin 核心）
+    - 第二窗口专注统计：今日分钟、番茄数、连续天数、木鱼数、近 7 天柱状图与月历打卡
+    - 默认简体中文、可切换 English；60dp 热区、大字号与降低透明度无障碍档位
+    产品代码以 MIT 发布；音频为 CC0 或固定种子程序合成，素材来源与许可见仓库 ASSET_CREDITS.md，隐私说明见 PRIVACY.md。
   # CLI yaml 路线：数组去重后必须恰好 1 个官方预设键（见 docs/VIBELAB_RULES.md §4.4）。
-  # 网页表单路线可多选最多 10 个标签（字典大类 + 每个 <=10 字符的自定义标签）。
   tags:
-    - vibelab_server_vibe_app_tag_utility
+    - vibelab_server_vibe_app_tag_productivity
   category: application          # application | game（小写）
-  icon: store/icon-1024.jpg       # 1024x1024 JPG <=4 MiB（选填；由 tools/make_icon.py 生成）
-  landscape: store/poster-2560x1440.jpg   # 2560x1440 JPG <=5 MiB（必填）
-  detail_images:                  # 1-7 张，每张 2560x1440 <=5 MiB
+  icon: store/icon-1024.jpg       # 1024x1024 JPG <= 4 MiB（tools/make_icon.py 生成）
+  landscape: store/poster-2560x1440.jpg   # 2560x1440 JPG <= 5 MiB（必填）
+  detail_images:                  # 1-7 张，每张 2560x1440 <= 5 MiB
     - store/detail-1.jpg
   videos: []                      # 选填，最多 3 个 {file, cover}，MP4 1080p/1440p <=500 MiB
 
 version:
   name: "0.1.0"                   # 1-50 字符，用户可见的版本名
   notes: |
-    VibeLab Starter 初始模板：Hello Space 白色液态玻璃主界面；主窗口、独立第二窗口与右侧 Subwindow 多窗协同并共享计数状态；默认简体中文、可切换 English；减少透明度开关持久化；60dp 热区与 16/24dp 间距；PICO Spatial BOM 6.3.4、仅 arm64-v8a、useLegacyPackaging=false 16KB 对齐；tools 提供一键改包名与图标/海报管线。
-    TODO(创作者): 替换为你本次版本的真实更新说明（1-1000 字符）。
-  # contact_email: you@example.com   # 可选，合法邮箱，UTF-8 <=155 字节
-  # review_notes: "Test path: launch -> tap 打开第二窗口 -> ..."  # 可选，<=1000 字符
+    v0.1.0 首个公开版本：
+    - 番茄钟 25/5、50/10 与 1–120 分钟自定义、2/4/6 轮长休配置
+    - 五轨可混音白噪音（雨/林鸟/风为 CC0，白噪/棕噪固定种子合成）与 800ms 淡入淡出、快速开关竞态保护
+    - 原创暖木电子木鱼：三种合成音色、180ms 回弹、暖金光环粒子、短触觉、计数与 2 秒连击
+    - 休息呼吸引导三模式与相位切换轻铃；W2 统计窗口（四大数字、近 7 天柱状图、月历打卡、最近记录）
+    - 中英双语即时切换、大字号/降低透明度/减少动效、60dp 热区、16dp 控件间距与逐层返回
+    - 纯离线零权限；统计 JSON 单线程串行落盘、生命周期异步刷盘、高版本 schema 只读降级横幅
+    - PICO Spatial BOM 6.3.4、仅 arm64-v8a、useLegacyPackaging=false 16KB 对齐、PXRC-R1001 原创木鱼三层图标
+  review_notes: |
+    测试路径：启动后 W1 为白色液态玻璃专注台；顶栏可切换中文/English、打开统计 W2 与设置。
+    按 Space 或点「开始专注」启动计时，Space 暂停/继续；注视木鱼捏合或按 K 敲击，可见回弹、金光与连击计数；
+    声景面板可逐轨开关并拖动音量，快速连点开关不丢声道；设置内可改字号、提示音音量与呼吸模式。
+    专注块自然完成后出现完成面板并自动进入休息，呼吸环相位切换播放轻铃；W2 展示四大数字、近 7 天柱状图与月历打卡；
+    Esc 或手柄 B 按层返回。键盘映射：Space/Enter 主操作、K 木鱼、S 统计、G 设置、[ ] 缩放、Esc 返回。
+    应用不申请任何权限、无网络连接；仓库 README.md 与 PRIVACY.md 含完整构建与隐私说明。
 
 build:
-  # TODO(创作者): 改成你自己的 GitHub 仓库 URL（正则见 rules JSON）。
-  repo_url: https://github.com/Boulea7/vibelab-starter
+  repo_url: https://github.com/Boulea7/focusspace-xr
   repo_visibility: public          # public | private（私有仓需在 GitHub 配置 PICO Vibe Lab Deploy Key）
   # commit_sha 省略时 pico-release-cli 使用本地 git HEAD；网页表单需手填完整 40 位 SHA：
   #   git rev-parse HEAD
   # commit_sha: "0000000000000000000000000000000000000000"
   tech_stack: android_spatial      # android_spatial | unity | ue | godot（自定义 <=20 字符）
-  # TODO(创作者, 必填且真实, 面向用户展示): 按你实际使用的 AI IDE/创作工具填写。
-  # 预设：Claude Code | Codex CLI | Cursor | Trae CLI | GitHub Copilot；网页表单“其他”<=10 字符。
+  # 真实生产工具链：Claude Code 为 AI IDE/CLI 预设；主要模型按本作品提交记录如实填写。
   ai_tool: "Claude Code"
-  # TODO(创作者, 必填且真实, 面向用户展示): 填写你实际使用的主要模型名（可模糊搜索预设或自定义）。
-  ai_model: "TODO_REPLACE_WITH_YOUR_REAL_MODEL"
-  # 至少 1 项枚举：body_tracking | hand_tracking | eye_tracking | expression_simulation |
-  # avatar | mixed_reality | mixed_reality_capture | controller_support | none（none 不可与其他组合）。
-  # 只勾选真机已实现并验证、且有降级路径的能力；模板默认仅声明手柄/标准交互。
+  ai_model: "Claude Opus 5.5"
+  # 只声明真机已实现并验证、且有降级路径的能力；本作品通过 PICO 手柄/标准交互与键盘操作。
   features:
     - controller_support
   teammates: []                    # 可选，最多 3 人；网页表单每个 <=10 字符，CLI <=20
@@ -91,7 +94,7 @@ spatial:
   icon_spec: "PXRC-Package-R1001"
   experimental_api: true            # SDK 6.3.4+ 需要 Manifest meta-data pico.spatial.use_experimental_api=1
   containers:
-    - id: "MainPlanarWindow"       # 对应 AndroidManifest 中 LaunchActivity 的 windowcontainer.id
+    - id: "MainPlanarWindow"       # 对应 AndroidManifest 中 LaunchActivity 的 windowcontainer.id（W1）
       form: "planar"
-    - id: "HelloSpaceCompanion"    # Main.kt 中 LocalSpatialNavigator.openWindowContainer 的第二窗口
+    - id: "focus_stats"            # Main.kt 中 FOCUS_STATS_WINDOW_ID / LocalSpatialNavigator 打开的 W2
       form: "planar"
