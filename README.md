@@ -32,6 +32,25 @@
   语义、大字号档（1.15×）、降低透明度实底高对比、减少动效、Esc / 手柄 B
   逐层返回；零权限、`allowBackup=false`、统计仅存应用私有目录。
 
+## 截图
+
+当前仓库内的画面为管线脚本渲染的界面示意（`tools/make_poster.py`，原创图形、
+无第三方品牌素材），正式上架前由使用者本人在 Space Pro 上截取真机画面替换。
+真机截图位（建议 2560×1440，放入 `docs/screenshots/` 并在本节补图）：
+
+- `docs/screenshots/w1-desk.png` — W1 专注舱主面板：计时环、电子木鱼、五轨声景
+- `docs/screenshots/w2-stats.png` — W2 专注统计：四大数字、近 7 天柱状图、月历打卡
+- `docs/screenshots/breathing.png` — 休息呼吸引导相位环与轻铃
+- `docs/screenshots/settings.png` — 设置：语言、字号、透明度、提示音
+
+已生成的商店物料（标题「专注舱」）：
+
+| 宽海报 2560×1440 | 电子木鱼详情图 2560×1440 |
+| --- | --- |
+| ![FocusSpace 宽海报](store/poster-2560x1440.jpg) | ![电子木鱼详情图](store/detail-1.jpg) |
+
+方海报（1024×1024）与图标见 [`store/`](store/README.md)。
+
 ## 环境前置
 
 - JDK：本地验证使用 Temurin **21**（`$HOME/.local/share/mise/installs/java/temurin-21`）；
@@ -128,12 +147,20 @@ Subwindow、清空统计确认打开时停用根级 `Space/Enter/S/G`，把按�
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install pillow
-.venv/bin/python -I tools/make_woodfish_source.py   # 原创木鱼 1024 透明源
-.venv/bin/python -I tools/make_icon.py --accent '#2E5BFF'
-.venv/bin/python -I tools/make_poster.py \
-  --title "专注舱" --title-en "FocusSpace" \
-  --subtitle "番茄钟 + 五轨白噪音 + 原创电子木鱼，空间专注舱"
+PY=.venv/bin/python
+$PY -I tools/make_woodfish_source.py   # 原创木鱼 1024 透明源 store/source/
+$PY -I tools/make_icon.py --accent '#2E5BFF'
+# 默认参数即渲染仓库内提交的「专注舱 / FocusSpace」宽海报、详情图与 1024 方海报
+$PY -I tools/make_poster.py
+# 换文案或接入真机截图时再传参，例如：
+# $PY -I tools/make_poster.py --screenshot docs/screenshots/w1-desk.png \
+#   --title "专注舱" --title-en "FocusSpace"
 ```
+
+`make_poster.py` 默认产出 `store/poster-2560x1440.jpg`、`store/detail-1.jpg`
+与 `store/square-poster-1024.jpg`；`make_icon.py` 同时产出 `store/icon-1024.jpg`、
+启动器 PNG 与 `app/src/main/res/` 下的 PXRC-R1001 三层图标 / SDF 掩码 /
+`drawables_3d.xml`，并校验内接圆不透明红线。
 
 `store/detail-1.jpg` 当前是脚本渲染的 FocusSpace 界面 mock；正式提交 Vibe Lab /
 Space Program 前，需由使用者本人在 Space Pro 上截取 2560×1440 真机画面，用

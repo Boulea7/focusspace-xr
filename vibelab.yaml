@@ -68,9 +68,10 @@ build:
   #   git rev-parse HEAD
   # commit_sha: "0000000000000000000000000000000000000000"
   tech_stack: android_spatial      # android_spatial | unity | ue | godot（自定义 <=20 字符）
-  # 真实生产工具链：Claude Code 为 AI IDE/CLI 预设；主要模型按本作品提交记录如实填写。
+  # 真实生产工具链：ai_tool 为官方预设；ai_model 按本工作流实际使用如实填写
+  # （大扇出实现以 haiku 为主力，关键步骤与终审由 opus 完成，二者混合）。
   ai_tool: "Claude Code"
-  ai_model: "Claude Opus 5.5"
+  ai_model: "Claude（haiku 与 opus 混合）"
   # 只声明真机已实现并验证、且有降级路径的能力；本作品通过 PICO 手柄/标准交互与键盘操作。
   features:
     - controller_support

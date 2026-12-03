@@ -52,19 +52,27 @@ liquid-glass framing. The built-in `make_icon.py --init-source` four-point
 sparkle is the generic pipeline demo mark and is NOT used by FocusSpace.
 
 Best source artwork: a 1024×1024 transparent PNG with the mark centered inside
-roughly a 460–560 px safe area so it sits inside the generated glass plate/ring. The source is used verbatim as the front layer
-(`icon_3d_layer_0.png`); the script generates the opaque inscribed-circle
-background and the glass ring/plate middle layer around it.
+roughly a 460–560 px safe area so it sits inside the generated glass plate/ring.
+The source is copied verbatim as the front mark
+(`app/src/main/res/drawable/icon_3d_layer_2.png`, md5-identical to
+`store/source/icon-source-1024.png`); the script generates the opaque
+inscribed-circle background (`icon_3d_layer_0.png`) and the glass ring/plate
+middle layer (`icon_3d_layer_1.png`) around it.
 
 ## Regenerate the poster and detail image
 
 ```sh
-# FocusSpace-branded script mock (no screenshot needed):
+# FocusSpace-branded script mock (no screenshot needed). The built-in defaults
+# render the committed 专注舱 / FocusSpace wide poster, detail image and the
+# 1024 square poster (long feature subtitle + English captions):
+.venv/bin/python -I tools/make_poster.py
+
+# Custom copy (all flags optional):
 .venv/bin/python -I tools/make_poster.py \
   --title "专注舱" --title-en "FocusSpace" \
-  --subtitle "番茄钟 + 五轨白噪音 + 原创电子木鱼，空间专注舱" \
+  --subtitle "番茄钟 25/5、50/10 与 1–120 分钟自定义；五轨可混音白噪音（CC0 与程序合成）；原创暖木电子木鱼；休息呼吸引导与独立统计窗口；完全离线、无账号、不申请网络权限。" \
   --caption "电子木鱼 · 注视捏合即敲击" \
-  --caption-en "Original warm-wood wooden fish with haptics, combo and stats"
+  --caption-en "Original warm-wood fish, pomodoro, soundscapes and stats"
 
 # With a real headset capture (any size; it is cover-fitted into the glass frame):
 .venv/bin/python -I tools/make_poster.py \
