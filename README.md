@@ -9,6 +9,7 @@
 - 仓库：<https://github.com/Boulea7/focusspace-xr>（公开）
 - 规格基线：[`docs/SPEC.md`](docs/SPEC.md)
 - 路演工具包：[`docs/ROADSHOW.md`](docs/ROADSHOW.md)（3 分钟故事板、头显演示 Runbook、官方评分映射与 8 个评委问答）
+- 30 分钟稳定性 Soak 清单：[`docs/SOAK_CHECKLIST.md`](docs/SOAK_CHECKLIST.md)（真机协议、风险→代码位置表、45 模拟分钟确定性仿真结果）
 - 隐私政策：[`PRIVACY.md`](PRIVACY.md)
 - 素材台账：[`ASSET_CREDITS.md`](ASSET_CREDITS.md) · 第三方许可：[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) · 代码许可：[`LICENSE`](LICENSE)（MIT）
 
@@ -36,7 +37,7 @@
 
 ## 截图
 
-`store/screens/` 内 11 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
+`store/screens/` 内 12 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
 （Roborazzi 1.49.0 + Robolectric 4.18.1 NATIVE Skia，由 `:app:recordStoreScreens`
 生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 首屏
 双栏同框与 880×600 窄栏回退、运行中英、木鱼特写 / 音效开关 / 音色缩放控件、休息
@@ -46,7 +47,7 @@
 | W1 首屏双栏 · 生产默认 1120×720（2240×1440） | W1 窄断点回退 · 880×600（1760×1200） |
 | --- | --- |
 | ![W1 首屏双栏：计时环与木鱼同框](store/screens/real-desk-overview-zh.png) | ![W1 880×600 单栏回退](store/screens/real-desk-narrow-zh.png) |
-| [`real-desk-overview-zh.png`](store/screens/real-desk-overview-zh.png)：无锚点、scroll=0 的生产几何；玻璃内宽 1048dp ≥ 900dp 断点走双栏——左栏完整 240dp 计时环（20:48 / 专注中 / 第 1/4 轮 + 蓝色弧）与番茄配置，右栏 272dp 木鱼（今日 36 击、连击 x5、完整木鱼、提示与「木鱼音效」开关），底部暂停 / 结束栏常驻 | [`real-desk-narrow-zh.png`](store/screens/real-desk-narrow-zh.png)：880×600 窗口下限（玻璃内宽 808dp < 900dp）保留原单栏顺序，TIMER_CARD 锚定 286dp 大环卡，锁定窄断点不回归 |
+| [`real-desk-overview-zh.png`](store/screens/real-desk-overview-zh.png)：无锚点、scroll=0 的生产几何；玻璃内宽 1048dp ≥ 900dp 断点走双栏——左栏完整 240dp 计时环（20:48 / 专注中 / 第 1/4 轮 + 蓝色弧）与番茄配置，右栏 216dp 紧凑木鱼英雄（今日 36 击、连击 x5、完整木鱼、提示与「木鱼音效」开关，音色 / 缩放行收进设置），底部暂停 / 结束栏常驻 | [`real-desk-narrow-zh.png`](store/screens/real-desk-narrow-zh.png)：880×600 窗口下限（玻璃内宽 808dp < 900dp）保留原单栏顺序，TIMER_CARD 锚定 286dp 大环卡，锁定窄断点不回归 |
 
 | W1 运行中 · 中文（2240×1440） | W1 Running · English（2240×1440） |
 | --- | --- |
@@ -74,8 +75,12 @@
 | [`real-stats-top-zh.png`](store/screens/real-stats-top-zh.png)：scroll=0 首帧——今日 **128 分钟 / 6 番茄 / 28 天连续 / 36 木鱼** 四瓦片与近 7 日柱状图 `25/50/1/40/75/30/128`（今日柱最高） | [`real-stats-week-zh.png`](store/screens/real-stats-week-zh.png)：月历锚点帧——Header + 完整 2026 年 12 六行月历（今日 28 高亮）+ 图例 + 最近记录；四瓦片与周柱被锚点滚动移出视口 |
 
 头显真机截图（建议 2560×1440）、<3 分钟真实实录与 30 分钟 soak 报告仍按
-[`docs/SPEC.md`](docs/SPEC.md) §11.4 由使用者本人在 Space Pro 上执行；仓库目前
+[`docs/SPEC.md`](docs/SPEC.md) §11.4 与 [`docs/SOAK_CHECKLIST.md`](docs/SOAK_CHECKLIST.md)
+的协议由使用者本人在 Space Pro 上执行（后者含每 5 分钟操作 / 采样表、
+`dumpsys meminfo/gfxinfo/thermalservice` 命令与通过判据）；仓库目前
 没有 `docs/screenshots/` 目录，也没有任何真机验收记录，本节不代表真机验收结论。
+仓库另含固定种子的纯 JVM 45 模拟分钟 soak 仿真（`SoakSimulationTest`），
+结果与覆盖边界见 [`docs/SOAK_CHECKLIST.md`](docs/SOAK_CHECKLIST.md) §4。
 
 已生成的商店物料（标题「专注舱」；宽海报与方海报用首屏双栏真实帧
 `real-desk-overview-zh.png` 经 `tools/make_poster.py --screenshot` 合成）：
@@ -107,8 +112,9 @@ JVM 真实 Compose 帧经 `tools/make_poster.py --detail-set` 合成（木鱼特
 ## 构建与测试
 
 ```sh
-# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（15 个测试类、116 个用例，
-# XML 汇总 0 failures / 0 errors / 0 skipped；含落盘并发/恢复、呼吸时序、
+# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（18 个测试类、125 个用例，
+# XML 汇总 0 failures / 0 errors / 0 skipped；含 45 模拟分钟固定种子 soak 仿真、
+# 统计快照缓存、音频资源生命周期、落盘并发/恢复、呼吸时序、
 # i18n 中英字段 parity、Manifest 零权限门禁、音频再生成字节比对与
 # Roborazzi Compose 商店渲染测试）
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
@@ -215,7 +221,9 @@ $PY -I tools/make_poster.py \
 Space Pro 上截取 2560×1440 真机画面，用 `make_poster.py --screenshot <capture>`
 替换 detail-1 并按叙事顺序补充 detail-2..7（见 [`store/README.md`](store/README.md)）。
 `vibelab.yaml` 中的 Space Program 参赛前缀、App ID、云端提交与最终表单提交
-均由使用者本人完成；本仓库当前未配置 Git 远端，自动化流程不建仓、不 push。
+均由使用者本人完成；本仓库已配置公开 Git 远端（`origin` →
+`github.com/Boulea7/focusspace-xr`），自动化流程只在本地提交、不 push、
+不新增 remote 或 tag。
 
 ## 仓库结构
 
@@ -230,12 +238,13 @@ app/src/main/kotlin/io/github/boulea7/focusspace/
   platform/    FocusApplication、LaunchActivity（OnBackInvoked）
   spatial/     PICO 触觉 / 空间音频适配
   i18n/        中英双语 FocusStrings 表
-app/src/test/  JVM 单元测试（15 个测试类 / 116 个用例，全绿）
+app/src/test/  JVM 单元测试（18 个测试类 / 125 个用例，全绿；含 soak 仿真）
 tools/         vibelab_check、make_icon、make_poster、make_woodfish_source、
                gen_audio、gen_woodfish、rename_package 与规则 JSON
 store/         提交物料（图标 / 海报 / 详情图 / 源图）
 docs/          SPEC.md（实现基线）、VIBELAB_RULES.md（上架规则证据）、
-               ROADSHOW.md（路演分镜 / Runbook / 评分映射 / 问答）
+               ROADSHOW.md（路演分镜 / Runbook / 评分映射 / 问答）、
+               SOAK_CHECKLIST.md（30 分钟真机 soak 协议 / 风险表 / 仿真结果）
 ```
 
 ## 致谢

@@ -18,12 +18,12 @@ import io.github.boulea7.focusspace.core.FocusLogStore
 import io.github.boulea7.focusspace.core.FocusRules
 import io.github.boulea7.focusspace.core.FocusSettings
 import io.github.boulea7.focusspace.core.FocusSession
-import io.github.boulea7.focusspace.core.FocusStats
 import io.github.boulea7.focusspace.core.PomodoroEngine
 import io.github.boulea7.focusspace.core.PomodoroEvent
 import io.github.boulea7.focusspace.core.PomodoroStatus
 import io.github.boulea7.focusspace.core.SessionKind
 import io.github.boulea7.focusspace.core.SoundChannel
+import io.github.boulea7.focusspace.core.StatsSnapshotCache
 import io.github.boulea7.focusspace.core.SystemClock
 import io.github.boulea7.focusspace.core.WoodfishTimbre
 import io.github.boulea7.focusspace.data.FocusSettingsStore
@@ -71,6 +71,10 @@ class FocusController private constructor(
         initialBestComboByDate = repository.log.bestComboByDate,
         clock = clock,
     )
+
+    // Memoizes the full-log stats aggregation across the 200 ms ticks; see
+    // StatsSnapshotCache for the 30-minute soak audit rationale.
+    private val statsSnapshotCache = StatsSnapshotCache()
 
     private val mixer = SoundscapeMixer(appContext)
     private val woodfish = WoodfishPlayer(appContext)
@@ -608,12 +612,9 @@ class FocusController private constructor(
     private fun buildState(now: Long): FocusUiState {
         val frame = engine.frame(now)
         val logData = repository.log
-        val statsSnapshot = FocusStats.snapshot(
-            sessions = logData.sessions,
-            fishTapsByDate = logData.fishTapsByDate,
-            bestComboByDate = logData.bestComboByDate,
-            nowMs = now,
-        )
+        // Cached across ticks with the same log document + local day; the
+        // snapshot value is immutable and shared safely by every surface.
+        val statsSnapshot = statsSnapshotCache.snapshot(logData, now)
         val comboDisplay = if (
             lastFishTapAtMs > 0L &&
             FishStats.isComboWindowActive(lastFishTapAtMs, now)

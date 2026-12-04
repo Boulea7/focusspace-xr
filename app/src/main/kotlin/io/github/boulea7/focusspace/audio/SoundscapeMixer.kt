@@ -238,24 +238,26 @@ class SoundscapeMixer(private val appContext: Context) {
     private fun obtainPlayer(channel: SoundChannel): MediaPlayer? {
         players[channel]?.let { return it }
         val assetPath = ASSET_PATHS[channel] ?: return null
-        val player = try {
-            val afd = appContext.assets.openFd(assetPath)
-            MediaPlayer().apply {
-                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                isLooping = true
-                prepare()
-            }.also {
-                runCatching { afd.close() }
-            }
+        // The AssetFileDescriptor must be closed on every path: if
+        // setDataSource/prepare throws after openFd succeeded, the previous
+        // apply{} .also { close() } never ran and the descriptor (and its
+        // underlying ParcelFileDescriptor) leaked until GC finalization.
+        var afd: android.content.res.AssetFileDescriptor? = null
+        var player: MediaPlayer? = null
+        try {
+            afd = appContext.assets.openFd(assetPath)
+            player = MediaPlayer()
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            player.isLooping = true
+            player.prepare()
         } catch (t: Throwable) {
             Log.w(TAG, "failed to create MediaPlayer for $assetPath", t)
-            runCatching {
-                // afd may still be open on failure; nothing else to release.
-            }
-            null
-        } ?: return null
-        players[channel] = player
-        return player
+            runCatching { player?.release() }
+            player = null
+        } finally {
+            runCatching { afd?.close() }
+        }
+        return player?.also { players[channel] = it }
     }
 
     private fun requestAudioFocus() {
