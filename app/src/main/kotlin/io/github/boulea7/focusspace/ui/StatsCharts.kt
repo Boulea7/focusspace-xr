@@ -50,7 +50,7 @@ fun WeekBarChart(
                 val isToday = day.date == today
                 Text(
                     text = day.minutes.toString(),
-                    fontSize = FocusTokens.CaptionSize,
+                    fontSize = FocusTokens.CaptionStrongSize,
                     fontWeight = if (isToday) FocusTokens.WeightBold else FocusTokens.WeightMedium,
                     color = if (isToday) FocusTokens.AccentPressed else FocusTokens.TextSecondary,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -90,8 +90,8 @@ fun WeekBarChart(
             week.days.forEach { day ->
                 val isToday = day.date == today
                 Text(
-                    text = copy.weekdayShort[day.date.dayOfWeek.value - 1],
-                    fontSize = FocusTokens.CaptionSize,
+                    text = copy.weekdayChartShort[day.date.dayOfWeek.value - 1],
+                    fontSize = FocusTokens.CaptionStrongSize,
                     fontWeight = if (isToday) FocusTokens.WeightBold else FocusTokens.WeightMedium,
                     color = if (isToday) FocusTokens.AccentPressed else FocusTokens.TextMuted,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -119,7 +119,7 @@ fun MonthCalendar(
             copy.weekdayShort.forEach { label ->
                 Text(
                     text = label,
-                    fontSize = FocusTokens.CaptionSize,
+                    fontSize = FocusTokens.CaptionStrongSize,
                     fontWeight = FocusTokens.WeightSemibold,
                     color = FocusTokens.TextMuted,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -132,6 +132,7 @@ fun MonthCalendar(
                 week.forEach { cell ->
                     CalendarCell(
                         cell = cell,
+                        today = today,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -139,7 +140,7 @@ fun MonthCalendar(
         }
         Text(
             text = copy.calendarLegend,
-            fontSize = FocusTokens.CaptionSize,
+            fontSize = FocusTokens.CaptionStrongSize,
             fontWeight = FocusTokens.WeightMedium,
             color = FocusTokens.TextMuted,
             modifier = Modifier.padding(top = 4.dp),
@@ -148,15 +149,24 @@ fun MonthCalendar(
 }
 
 @Composable
-private fun CalendarCell(cell: MonthCell, modifier: Modifier = Modifier) {
+private fun CalendarCell(
+    cell: MonthCell,
+    today: LocalDate,
+    modifier: Modifier = Modifier,
+) {
     val tierAlpha = when (cell.tier) {
         1 -> 0.12f
         2 -> 0.26f
         3 -> 0.44f
         else -> 0.66f
     }
+    // Future in-month days are distinct from past zero-record days: a very
+    // light warm track wash + muted numeral, so the grid never implies data
+    // that does not exist yet (the legend documents the grey future cells).
+    val isFuture = cell.inMonth && cell.date.isAfter(today)
     val fill = when {
         !cell.inMonth -> Color.Transparent
+        isFuture -> FocusTokens.Track.copy(alpha = 0.12f)
         cell.tier == 0 -> FocusTokens.Track.copy(alpha = 0.35f)
         else -> FocusTokens.Accent.copy(alpha = tierAlpha)
     }
@@ -179,13 +189,14 @@ private fun CalendarCell(cell: MonthCell, modifier: Modifier = Modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = cell.dayOfMonth.toString(),
-                fontSize = FocusTokens.CaptionSize,
+                fontSize = FocusTokens.CaptionStrongSize,
                 fontWeight = if (cell.isToday) FocusTokens.WeightBold else FocusTokens.WeightMedium,
                 // The tier washes are light blue (tier3 ~#A3B6FB, tier4 ~#7592FD);
                 // warm ink keeps >= 4.5:1 contrast on every tier instead of white
                 // numerals that failed WCAG on the 0.44/0.66 alpha fills.
                 color = when {
                     !cell.inMonth -> FocusTokens.TextMuted.copy(alpha = 0.45f)
+                    isFuture -> FocusTokens.TextMuted
                     else -> FocusTokens.TextPrimary
                 },
             )

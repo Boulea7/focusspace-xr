@@ -133,6 +133,8 @@ data class FocusStrings(
     val monthNextDesc: String,
     val monthLabel: (Int, Int) -> String,
     val weekdayShort: List<String>,
+    /** Full weekday labels for the WeekBarChart axis (calendar header keeps [weekdayShort]). */
+    val weekdayChartShort: List<String>,
     /** java.time pattern for recent-record dates in this locale. */
     val datePatternShort: String,
     val calendarLegend: String,
@@ -317,7 +319,7 @@ object FocusStringsBank {
         channelVolumeDesc = { name, percent -> "$name 音量 $percent%" },
 
         statsTitle = "专注统计",
-        statsSubtitle = "与主窗口共享同一状态，实时同步",
+        statsSubtitle = "数据与主界面实时同步",
         closeWindow = "关闭窗口",
         statTodayMinutes = "今日专注（分钟）",
         statTodayTomatoes = "今日番茄",
@@ -330,8 +332,9 @@ object FocusStringsBank {
         monthNextDesc = "下个月",
         monthLabel = { year, month -> "$year 年 $month 月" },
         weekdayShort = listOf("一", "二", "三", "四", "五", "六", "日"),
+        weekdayChartShort = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),
         datePatternShort = "M月d日",
-        calendarLegend = "颜色越深当日专注越多，对勾表示当天有 ≥1 分钟有效专注",
+        calendarLegend = "颜色越深当日专注越多，对勾表示当天有 ≥1 分钟有效专注；灰格为未来日期",
         recentTitle = "最近记录",
         emptyStats = "完成第一次专注后，这里会出现统计",
         recordFocus = { minutes -> "$minutes 分钟 · 专注" },
@@ -522,7 +525,7 @@ object FocusStringsBank {
         channelVolumeDesc = { name, percent -> "$name volume $percent%" },
 
         statsTitle = "Focus statistics",
-        statsSubtitle = "Shares one state with the main window, live",
+        statsSubtitle = "Synced live with the main desk",
         closeWindow = "Close window",
         statTodayMinutes = "Focus minutes today",
         statTodayTomatoes = "Tomatoes today",
@@ -535,8 +538,9 @@ object FocusStringsBank {
         monthNextDesc = "Next month",
         monthLabel = { year, month -> "$month/$year" },
         weekdayShort = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+        weekdayChartShort = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
         datePatternShort = "MMM d",
-        calendarLegend = "Darker cells mean more focus minutes; a check marks an active day",
+        calendarLegend = "Darker cells mean more focus minutes; a check marks a day with at least 1 focused minute; grey cells are future days",
         recentTitle = "Recent sessions",
         emptyStats = "Complete your first focus session and stats will appear here",
         recordFocus = { minutes -> "$minutes min · Focus" },

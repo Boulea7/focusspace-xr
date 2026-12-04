@@ -6,20 +6,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
@@ -371,4 +375,32 @@ fun FocusSquareButton(
     ) {
         Box(contentAlignment = Alignment.Center) { content() }
     }
+}
+
+/**
+ * Subtle bottom fade for a scroll column / lazy list: a vertical gradient from
+ * transparent to the opaque panel surface, pinned to the scroll viewport's
+ * bottom edge (usually via `Modifier.align(Alignment.BottomCenter)` inside the
+ * wrapping Box). Content that continues below the fold fades out instead of
+ * being hard-clipped, so the column reads as scrollable. The overlay draws no
+ * pointer input, so scroll / pinch gestures pass through.
+ *
+ * Extracted from the W1 FocusDesk private implementation so the three W1 scroll
+ * columns and the W2 statistics LazyColumn share one fade language.
+ */
+@Composable
+fun ScrollBottomFade(
+    modifier: Modifier = Modifier,
+    heightDp: Dp = 24.dp,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(heightDp)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, FocusTokens.SolidSurface),
+                ),
+            ),
+    )
 }

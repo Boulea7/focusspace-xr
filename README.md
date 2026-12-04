@@ -189,6 +189,9 @@ W2 月历打卡；按 Esc / 手柄 B 验证逐层返回。
 键盘处理器忽略长按重复（`repeatCount != 0`），且在结束确认卡、完成面板、设置
 Subwindow、清空统计确认打开时停用根级 `Space/Enter/S/G`，把按键链交给最上层
 弹层；`Esc` 始终走 `FocusController.handleBack()` 的 SPEC §5.9 优先级链。
+W2 统计窗根节点同样过滤长按重复（`repeatCount != 0`），并把 `S` 与 `Esc`
+都路由到 `handleBack()`：`S` 在 W1 打开 W2、在 W2 关闭 W2（切换语义）；
+物理键盘事件能否路由到独立 W2 窗口仍待 Space Pro 真机核验。
 
 ## 离线、权限与数据
 

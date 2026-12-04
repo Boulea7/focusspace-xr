@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +42,7 @@ import kotlin.math.roundToInt
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.IconButton
+import com.pico.spatial.ui.design.LocalDisableAlpha
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
@@ -154,13 +156,22 @@ fun StatsWindowContent(
             .padding(12.dp)
             .onKeyEvent { event ->
                 val native = event.nativeKeyEvent
-                if (native.action == AndroidKeyEvent.ACTION_DOWN &&
-                    native.keyCode == AndroidKeyEvent.KEYCODE_ESCAPE
-                ) {
-                    controller.handleBack()
-                    true
-                } else {
-                    false
+                if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onKeyEvent false
+                // Ignore key auto-repeat so a held S/Esc cannot bounce the
+                // close route; mirrors the W1 root keyboard guard.
+                if (native.repeatCount != 0) return@onKeyEvent false
+                when (native.keyCode) {
+                    // Esc / B back chain and the S stats shortcut both close
+                    // W2 through FocusController.handleBack() (the W1-registered
+                    // statsCloseAction closes the Spatial window container).
+                    AndroidKeyEvent.KEYCODE_ESCAPE,
+                    AndroidKeyEvent.KEYCODE_S,
+                    -> {
+                        controller.handleBack()
+                        true
+                    }
+
+                    else -> false
                 }
             },
     ) {
@@ -200,15 +211,18 @@ fun StatsWindowContent(
                 )
             }
 
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .onGloballyPositioned { coordinates -> listCoords = coordinates },
-                contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
-            ) {
+            // The list is wrapped so the shared ScrollBottomFade can overlay the
+            // viewport's bottom edge and soften the calendar / records fold
+            // instead of a hard clip (glass P1-3).
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { coordinates -> listCoords = coordinates },
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
+                ) {
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -334,6 +348,8 @@ fun StatsWindowContent(
                     }
                 }
             }
+            ScrollBottomFade(modifier = Modifier.align(Alignment.BottomCenter))
+            }
         }
     }
 }
@@ -379,20 +395,31 @@ private fun MonthNavButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .size(FocusTokens.HitMin)
-            .focusHitTarget()
-            .semantics { contentDescription = desc },
-        shape = RoundedCornerShape(FocusTokens.RadiusControl),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = FocusTokens.GlassInput,
-            contentColor = FocusTokens.TextPrimary,
-        ),
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = FocusTokens.TextPrimary, modifier = Modifier.size(24.dp))
+    // Neutralise the PICO IconButton's 0.3 disabled-layer alpha (same pattern as
+    // FocusSegmented): the disabled right chevron keeps the identical 60 dp
+    // GlassInput square as the enabled left one; only the chevron ink drops to
+    // TextMuted so the two month buttons read as one component language.
+    CompositionLocalProvider(LocalDisableAlpha provides 1f) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier
+                .size(FocusTokens.HitMin)
+                .focusHitTarget()
+                .semantics { contentDescription = desc },
+            shape = RoundedCornerShape(FocusTokens.RadiusControl),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = FocusTokens.GlassInput,
+                contentColor = FocusTokens.TextPrimary,
+            ),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) FocusTokens.TextPrimary else FocusTokens.TextMuted,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 

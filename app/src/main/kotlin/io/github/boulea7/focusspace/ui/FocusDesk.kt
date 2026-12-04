@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -523,7 +522,10 @@ internal fun FocusDeskContent(
                                 CoachHint(copy = copy, onDismiss = controller::dismissCoach)
                             }
                         }
-                        ScrollBottomFade(modifier = Modifier.align(Alignment.BottomCenter))
+                        ScrollBottomFade(
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            heightDp = SCROLL_FADE_HEIGHT_DP.dp,
+                        )
                     }
 
                     // Right console column: the woodfish hero at a compact
@@ -591,7 +593,10 @@ internal fun FocusDeskContent(
                                 modifier = Modifier.padding(bottom = 8.dp),
                             )
                         }
-                        ScrollBottomFade(modifier = Modifier.align(Alignment.BottomCenter))
+                        ScrollBottomFade(
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            heightDp = SCROLL_FADE_HEIGHT_DP.dp,
+                        )
                     }
                 }
 
@@ -671,7 +676,10 @@ internal fun FocusDeskContent(
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
-                    ScrollBottomFade(modifier = Modifier.align(Alignment.BottomCenter))
+                    ScrollBottomFade(
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        heightDp = SCROLL_FADE_HEIGHT_DP.dp,
+                    )
                 }
 
                 DeskAnchorAlignment(
@@ -825,27 +833,6 @@ private fun CoachHint(copy: FocusStrings, onDismiss: () -> Unit) {
         )
         FocusSecondaryButton(text = copy.coachDismiss, onClick = onDismiss)
     }
-}
-
-/**
- * Subtle bottom fade for a scroll column: a 24 dp vertical gradient from
- * transparent to the opaque panel surface, pinned to the column's bottom edge
- * (just above the pinned CTA bar). Content that continues below the fold fades
- * out instead of being hard-clipped, so the column reads as scrollable. The
- * overlay has no pointer input, so scroll / pinch gestures pass through.
- */
-@Composable
-private fun ScrollBottomFade(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(SCROLL_FADE_HEIGHT_DP.dp)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, FocusTokens.SolidSurface),
-                ),
-            ),
-    )
 }
 
 /**

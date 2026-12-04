@@ -206,6 +206,8 @@ object FocusTokens {
     val BodySize = 17.sp
     val MetaSize = 15.sp
     val CaptionSize = 13.sp
+    /** Strong caption for the W2 chart axis / calendar numerals / legend (14 sp). */
+    val CaptionStrongSize = 14.sp
 
     val WeightRegular: FontWeight = FontWeight.Normal
     val WeightMedium: FontWeight = FontWeight.Medium
