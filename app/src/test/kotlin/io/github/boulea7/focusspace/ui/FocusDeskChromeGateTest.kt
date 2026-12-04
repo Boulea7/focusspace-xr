@@ -135,12 +135,32 @@ class FocusDeskChromeGateTest {
     }
 
     @Test
-    fun rootKeyMapCyclesTimbreWithT() {
-        // ITEM 1: T cycles WoodfishTimbre via the tested nextTimbre pure function
-        // and stays dormant while a modal layer is open.
-        assertTrue(deskSource.contains("AndroidKeyEvent.KEYCODE_T"))
-        assertTrue(deskSource.contains("controller.setTimbre(nextTimbre(state.settings.woodfishTimbre))"))
-        assertTrue(deskSource.contains("if (!modalOpen)"))
+    fun rootKeyMapDelegatesToTestedRouterAndCyclesTimbreWithT() {
+        // ITEM 4: the root onKeyEvent is now a thin mapping over the pure
+        // routeDeskKey (covered by DeskKeyRoutingTest). The modal flag must
+        // include the demo-seed confirm card added in 73c6a9b, and T still
+        // cycles WoodfishTimbre via the tested nextTimbre pure function.
+        assertTrue(deskSource.contains("routeDeskKey(native.keyCode, modalOpen)"))
+        assertTrue(deskSource.contains("state.demoSeedConfirmOpen"))
+        assertTrue(deskSource.contains("DeskKeyIntent.CYCLE_TIMBRE"))
+        assertTrue(
+            "the T branch must keep the nextTimbre controller call",
+            deskSource.contains("controller.setTimbre(nextTimbre(state.settings.woodfishTimbre))"),
+        )
+        val routingSource = File(mainKotlinRoot, "io/github/boulea7/focusspace/ui/DeskKeyRouting.kt")
+            .readText(Charsets.UTF_8)
+        assertTrue(
+            "router must map T to CYCLE_TIMBRE",
+            routingSource.contains("AndroidKeyEvent.KEYCODE_T -> DeskKeyIntent.CYCLE_TIMBRE"),
+        )
+        assertTrue(
+            "router must sleep every shortcut while modalOpen",
+            routingSource.contains("if (modalOpen) return DeskKeyIntent.NONE"),
+        )
+        assertTrue(
+            "Esc must stay BACK before the modal guard",
+            routingSource.contains("keyCode == AndroidKeyEvent.KEYCODE_ESCAPE) return DeskKeyIntent.BACK"),
+        )
     }
 
     private fun locateMainKotlinRoot(): File {

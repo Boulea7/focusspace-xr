@@ -148,63 +148,64 @@ fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
                 if (native.repeatCount != 0) return@onKeyEvent false
                 // While a modal layer is open the root shortcuts stay dormant so
                 // the topmost card / Subwindow owns the key chain (SPEC §5.9).
+                // The flag covers every modal: end-confirm / completion /
+                // Settings / clear-stats / demo-seed confirm cards.
                 val modalOpen = state.confirmEndOpen ||
                     state.completion != null ||
                     state.settingsOpen ||
-                    state.clearStatsConfirmOpen
-                when (native.keyCode) {
-                    AndroidKeyEvent.KEYCODE_K -> {
+                    state.clearStatsConfirmOpen ||
+                    state.demoSeedConfirmOpen
+                // Key-code -> intent mapping (including the modal guard) is the
+                // tested pure [routeDeskKey]; this layer only fires the wiring.
+                when (routeDeskKey(native.keyCode, modalOpen)) {
+                    DeskKeyIntent.FISH_TAP -> {
                         controller.tapWoodfish()
                         true
                     }
 
-                    AndroidKeyEvent.KEYCODE_T -> {
+                    DeskKeyIntent.CYCLE_TIMBRE -> {
                         // Cycle the three woodfish timbres (SPEC §5.5.4); the
-                        // controller previews one tap on switch. Dormant while a
-                        // modal layer owns the key chain, like the other shortcuts.
-                        if (!modalOpen) {
-                            controller.setTimbre(nextTimbre(state.settings.woodfishTimbre))
-                        }
+                        // controller previews one tap on switch. The router
+                        // keeps this dormant while a modal owns the key chain.
+                        controller.setTimbre(nextTimbre(state.settings.woodfishTimbre))
                         true
                     }
 
-                    AndroidKeyEvent.KEYCODE_S -> {
-                        if (!modalOpen) openStatsWindow()
+                    DeskKeyIntent.OPEN_STATS -> {
+                        openStatsWindow()
                         true
                     }
 
-                    AndroidKeyEvent.KEYCODE_G -> {
-                        if (!modalOpen) {
-                            haptics.select(state.settings.hapticsEnabled)
-                            controller.openSettings()
-                        }
+                    DeskKeyIntent.OPEN_SETTINGS -> {
+                        haptics.select(state.settings.hapticsEnabled)
+                        controller.openSettings()
                         true
                     }
 
-                    AndroidKeyEvent.KEYCODE_ESCAPE -> {
+                    DeskKeyIntent.BACK -> {
                         // Esc always routes through the controller priority chain.
                         controller.handleBack()
                         true
                     }
 
-                    AndroidKeyEvent.KEYCODE_LEFT_BRACKET -> {
+                    DeskKeyIntent.SCALE_DOWN -> {
                         controller.adjustFishScale(-0.05)
                         true
                     }
 
-                    AndroidKeyEvent.KEYCODE_RIGHT_BRACKET -> {
+                    DeskKeyIntent.SCALE_UP -> {
                         controller.adjustFishScale(0.05)
                         true
                     }
 
-                    AndroidKeyEvent.KEYCODE_SPACE, AndroidKeyEvent.KEYCODE_ENTER -> {
+                    DeskKeyIntent.TOGGLE_PRIMARY -> {
                         // A focused overlay button already consumes Space/Enter in
                         // the bubble phase; here we only guard the global action.
-                        if (!modalOpen) primaryAction(controller, state, haptics)
+                        primaryAction(controller, state, haptics)
                         true
                     }
 
-                    else -> false
+                    DeskKeyIntent.NONE -> false
                 }
             },
     ) {
