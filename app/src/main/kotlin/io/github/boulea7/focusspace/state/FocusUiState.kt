@@ -62,6 +62,8 @@ data class FocusUiState(
     val settingsOpen: Boolean,
     val confirmEndOpen: Boolean,
     val clearStatsConfirmOpen: Boolean,
+    /** Modal confirmation for the one-tap 28-day demo data seeding. */
+    val demoSeedConfirmOpen: Boolean = false,
     val statsOpen: Boolean,
     val coachVisible: Boolean,
     /** Runtime breathing-guide toggle for the current break (default from settings). */

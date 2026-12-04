@@ -133,11 +133,11 @@ re-encoded below the 5 MiB limit and checked for exact pixel dimensions.
 `store/screens/real-*.png` are **real renders of the app's own Compose UI** on
 the JVM, produced by Roborazzi 1.49.0 + `roborazzi-compose` 1.49.0 on
 Robolectric 4.18.1 (NATIVE Skia graphics) with `androidx.test:core` 1.6.1.
-The screenshot tests (twelve cases: eleven in `StoreScreenScreenshotTest`
+The screenshot tests (thirteen cases: eleven in `StoreScreenScreenshotTest`
 including `realStatsTopChinese` and the locked-config contrast frame
 `realConfigLockedChinese`, plus the standalone
-`WoodfishSoundToggleScreenshotTest`) are `testImplementation` only and never
-reach the APK.
+`WoodfishSoundToggleScreenshotTest` and `SettingsDemoSeedScreenshotTest`) are
+`testImplementation` only and never reach the APK.
 
 The Spatial SDK window hosts and CompositionLocals (`DefaultWindowContainer` /
 `WindowContainer`, the native `Subwindow` and `Augment`,
@@ -166,7 +166,7 @@ IHDR chunk (not `BitmapFactory`, which trips Robolectric's FileDescriptor
 interceptor on JDK 21) and asserted against the qualifier-derived pixel size.
 
 ```sh
-# Render all store-screen tests (eleven cases) straight into store/screens/.
+# Render all store-screen tests (thirteen cases) straight into store/screens/.
 # The first dependency resolution may need the network once; afterwards the
 # artifacts are cached and --offline works.
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
@@ -205,6 +205,7 @@ around the card, so the card itself keeps its exact in-desk width
 | `screens/real-soundscape-mix-zh.png` | 2192×1320 | SoundscapePanel at its real 1048 dp card width | Five-channel mix: 雨 40% and 林鸟 50% enabled with blue progress fills / switches / glyphs / percent; 风 / 白噪 / 棕噪 off at 50% with legible warm-grey disabled rails and thumbs (themed `FocusSlider` colors) |
 | `screens/real-stats-top-zh.png` | 1440×1640 | W2 720×820 dp; `frameCalendar=false`, `LazyListState` initial 0 | Scroll=0 top frame: Header + four StatTiles `128` 今日专注（分钟, blue）/ `6` 今日番茄（green）/ `28` 连续打卡（天, wood）/ `36` 今日木鱼（击, wood）and the complete WeekBarChart seven bars `25 / 50 / 1 / 40 / 75 / 30 / 128` with today's `128` solid focus-blue bar tallest and the 1-minute Thursday stub; the calendar card only begins to appear at the bottom |
 | `screens/real-stats-week-zh.png` | 1440×1640 | W2 720×820 dp; `frameCalendar` anchor | Calendar anchor frame: Header + the complete 2026-12 six-week month grid (today cell `28` accented blue with check, `29–31` grey, next-month `1–10` faint), the color/check legend line and the first recent records (`今天 15 分钟·长休`, `今天 19 分钟·专注`, tagged 自然完成). The four StatTiles and the WeekBarChart are scrolled above the viewport by the anchor — earlier docs that claimed this frame contained the KPIs and chart were wrong and are corrected here |
+| `screens/real-settings-demo-seed-zh.png` | 800×1040 | Settings subwindow at `w400dp-h520dp-xhdpi` with 20 dp host padding → the real 360 dp `FocusTokens.SubwindowWidth` panel; `controller.requestDemoSeed()` renders the confirm card | Candidate #1 evidence frame for Settings「载入演示数据」: the modal confirm card replaces the settings body under the always-visible「设置 / 关闭」header — accent-pressed title「载入演示数据？」, the wrapping warning body (近 28 天示例记录；今日 128 分钟 · 6 番茄 · 36 木鱼击；替换当前统计、可随时清空、语言与偏好保留) with no line starting on closing punctuation, and the two equal-weight buttons「取消」(secondary) and「载入演示数据」(primary, full six-character label on one line thanks to compact 12 dp row content padding); title / body / both buttons are fully inside the panel with no clipping and no emoji |
 
 The W1 middle area is a `BoxWithConstraints`: glass-inner content width
 `>= 900 dp` selects the two independent scroll columns (left: recovery banner /

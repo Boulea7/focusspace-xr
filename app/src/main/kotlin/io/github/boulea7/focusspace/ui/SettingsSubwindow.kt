@@ -2,6 +2,7 @@ package io.github.boulea7.focusspace.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -86,6 +87,11 @@ fun SettingsSubwindowContent(
 
         if (state.clearStatsConfirmOpen) {
             ClearStatsConfirm(copy = copy, haptics = haptics, controller = controller)
+            return@Column
+        }
+
+        if (state.demoSeedConfirmOpen) {
+            DemoSeedConfirm(copy = copy, haptics = haptics, controller = controller)
             return@Column
         }
 
@@ -261,6 +267,20 @@ fun SettingsSubwindowContent(
         }
 
         SettingsSection(copy.dataSection) {
+            FocusPrimaryButton(
+                text = copy.demoSeedButton,
+                onClick = {
+                    haptics.select(settings.hapticsEnabled)
+                    controller.requestDemoSeed()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = copy.demoSeedHint,
+                fontSize = FocusTokens.CaptionSize,
+                fontWeight = FocusTokens.WeightMedium,
+                color = FocusTokens.TextMuted,
+            )
             FocusDangerButton(
                 text = copy.clearStats,
                 onClick = {
@@ -375,6 +395,66 @@ private fun ClearStatsConfirm(
                     controller.confirmClearStats()
                 },
                 modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/**
+ * Confirmation card for the one-tap 28-day demo seed. It replaces the whole
+ * settings body (same modal layer as [ClearStatsConfirm]); the title uses the
+ * focus-pressed ink because the action is positive preview content, even
+ * though it replaces the current statistics. The cancel path reuses
+ * [FocusStrings.clearCancel].
+ */
+@Composable
+private fun DemoSeedConfirm(
+    copy: FocusStrings,
+    haptics: FocusHaptics,
+    controller: FocusController,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
+    ) {
+        Text(
+            text = copy.demoSeedConfirmTitle,
+            fontSize = FocusTokens.TitleSize,
+            fontWeight = FocusTokens.WeightBold,
+            color = FocusTokens.AccentPressed,
+        )
+        Text(
+            text = copy.demoSeedConfirmBody,
+            fontSize = FocusTokens.BodySize,
+            fontWeight = FocusTokens.WeightMedium,
+            color = FocusTokens.TextSecondary,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FocusTokens.DestructiveGap),
+        ) {
+            // The two equal-weight buttons share a 312 dp content row; the
+            // six-character Chinese confirm label needs tighter horizontal
+            // padding than the full-width primary CTA default to stay on one
+            // line without clipping.
+            val compactButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+            FocusSecondaryButton(
+                text = copy.clearCancel,
+                onClick = {
+                    haptics.select(controller.state.value.settings.hapticsEnabled)
+                    controller.cancelDemoSeed()
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = compactButtonPadding,
+            )
+            FocusPrimaryButton(
+                text = copy.demoSeedConfirmButton,
+                onClick = {
+                    haptics.select(controller.state.value.settings.hapticsEnabled)
+                    controller.confirmDemoSeed()
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = compactButtonPadding,
             )
         }
     }

@@ -75,6 +75,7 @@ fun FocusPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leading: @Composable (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
 ) {
     Button(
         onClick = onClick,
@@ -87,7 +88,7 @@ fun FocusPrimaryButton(
             containerColor = FocusTokens.Accent,
             contentColor = FocusTokens.TextOnAccent,
         ),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+        contentPadding = contentPadding,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -114,6 +115,7 @@ fun FocusSecondaryButton(
     enabled: Boolean = true,
     containerColor: Color = FocusTokens.GlassInput,
     contentColor: Color = FocusTokens.TextPrimary,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
 ) {
     Button(
         onClick = onClick,
@@ -126,7 +128,7 @@ fun FocusSecondaryButton(
             containerColor = containerColor,
             contentColor = contentColor,
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        contentPadding = contentPadding,
     ) {
         Text(
             text = text,

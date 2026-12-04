@@ -30,18 +30,21 @@
   相位切换轻铃受「阶段提示音」与音量控制。
 - **第二窗口 W2 专注统计**（id `focus_stats`）：今日分钟 / 番茄 / 连续天数 /
   木鱼数四大数字、近 7 天柱状图、可翻页月历打卡、最近 20 条记录；与 W1 共享
-  同一进程 `FocusController` StateFlow。
+  同一进程 `FocusController` StateFlow。设置「数据」区提供「载入演示数据」：
+  一键播种与商店同款的确定性近 28 天记录（今日 128 分钟 · 6 番茄 · 28 天 ·
+  36 木鱼击，含确认卡与返回键层级），仅用于体验，可随时用「清空全部统计」删除。
 - **无障碍与合规**：60 dp 注视/捏合热区、相邻控件 ≥16 dp 间距、标准焦点与
   语义、大字号档（1.15×）、降低透明度实底高对比、减少动效、Esc / 手柄 B
   逐层返回；零权限、`allowBackup=false`、统计仅存应用私有目录。
 
 ## 截图
 
-`store/screens/` 内 12 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
+`store/screens/` 内 13 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
 （Roborazzi 1.49.0 + Robolectric 4.18.1 NATIVE Skia，由 `:app:recordStoreScreens`
 生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 首屏
 双栏同框与 880×600 窄栏回退、运行中英、木鱼特写 / 音效开关 / 音色缩放控件、休息
-呼吸、五轨混音与 W2 统计顶部 KPI/7 日图及 12 月历锚点帧。它们是 Compose JVM
+呼吸、五轨混音、W2 统计顶部 KPI/7 日图及 12 月历锚点帧，以及设置内「载入演示
+数据」确认卡。它们是 Compose JVM
 渲染帧，**不是 PICO Space Pro 头显真机截图**。
 
 | W1 首屏双栏 · 生产默认 1120×720（2240×1440） | W1 窄断点回退 · 880×600（1760×1200） |
@@ -112,11 +115,11 @@ JVM 真实 Compose 帧经 `tools/make_poster.py --detail-set` 合成（木鱼特
 ## 构建与测试
 
 ```sh
-# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（18 个测试类、125 个用例，
+# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（21 个测试类、130 个用例，
 # XML 汇总 0 failures / 0 errors / 0 skipped；含 45 模拟分钟固定种子 soak 仿真、
 # 统计快照缓存、音频资源生命周期、落盘并发/恢复、呼吸时序、
-# i18n 中英字段 parity、Manifest 零权限门禁、音频再生成字节比对与
-# Roborazzi Compose 商店渲染测试）
+# i18n 中英字段 parity、Manifest 零权限门禁、音频再生成字节比对、
+# 28 天演示数据播种确定性/控制器回归与 Roborazzi Compose 商店渲染测试）
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline assembleDebug testDebugUnitTest

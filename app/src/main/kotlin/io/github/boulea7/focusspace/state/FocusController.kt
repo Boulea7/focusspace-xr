@@ -11,6 +11,8 @@ import io.github.boulea7.focusspace.audio.WoodfishPlayer
 import io.github.boulea7.focusspace.breath.BreathFrame
 import io.github.boulea7.focusspace.breath.BreathTimeline
 import io.github.boulea7.focusspace.core.Clock
+import io.github.boulea7.focusspace.core.DateKeys
+import io.github.boulea7.focusspace.core.DemoDataSeeder
 import io.github.boulea7.focusspace.core.ExecutorFlushScheduler
 import io.github.boulea7.focusspace.core.FishStats
 import io.github.boulea7.focusspace.core.FocusLogRepository
@@ -96,6 +98,7 @@ class FocusController private constructor(
     private var settingsOpen: Boolean = false
     private var confirmEndOpen: Boolean = false
     private var clearStatsConfirmOpen: Boolean = false
+    private var demoSeedConfirmOpen: Boolean = false
     private var statsOpen: Boolean = false
     private var coachVisible: Boolean = !settingsStore.isCoachDismissed()
     private var bannerDismissed: Boolean = false
@@ -519,6 +522,45 @@ class FocusController private constructor(
         publish()
     }
 
+    /** Open the「载入演示数据」confirmation card in the Settings data section. */
+    fun requestDemoSeed() {
+        demoSeedConfirmOpen = true
+        publish()
+    }
+
+    fun cancelDemoSeed() {
+        if (!demoSeedConfirmOpen) return
+        demoSeedConfirmOpen = false
+        publish()
+    }
+
+    /**
+     * Replace all statistics with the deterministic 28-day demo library
+     * ([DemoDataSeeder], the same 128 min / 6 tomatoes / 28 days / 36 taps
+     * headline as the store frames). The repository is rewritten first, then
+     * the in-memory [FishStats] accumulator is rebuilt from the new log maps:
+     * otherwise the next [tapWoodfish] would merge a stale empty snapshot and
+     * overwrite the seeded per-day fish totals (today would fall back to 1).
+     * Language and preferences are untouched.
+     */
+    fun confirmDemoSeed() {
+        repository.clearAllStats()
+        val anchor = DateKeys.localDate(clock.nowMillis())
+        val library = DemoDataSeeder.build(anchor)
+        library.sessions.forEach { session -> repository.appendSession(session) }
+        repository.updateFishAggregates(library.fishTapsByDate, library.bestComboByDate)
+        fish = FishStats(
+            initialTapsByDate = repository.log.fishTapsByDate,
+            initialBestComboByDate = repository.log.bestComboByDate,
+            clock = clock,
+        )
+        lastFishCombo = 0
+        lastFishTapAtMs = 0L
+        blockFishTaps = 0
+        demoSeedConfirmOpen = false
+        publish()
+    }
+
     /**
      * Unified Android 13+ OnBackInvoked / Esc / controller B-Y router
      * (SPEC §5.9 priority). Returns true when the back was consumed.
@@ -538,6 +580,12 @@ class FocusController private constructor(
         // 2. Clear-stats confirmation (modal above settings).
         if (clearStatsConfirmOpen) {
             clearStatsConfirmOpen = false
+            publish()
+            return true
+        }
+        // 2b. Demo-data seed confirmation (same modal layer as clear stats).
+        if (demoSeedConfirmOpen) {
+            demoSeedConfirmOpen = false
             publish()
             return true
         }
@@ -645,6 +693,7 @@ class FocusController private constructor(
             settingsOpen = settingsOpen,
             confirmEndOpen = confirmEndOpen,
             clearStatsConfirmOpen = clearStatsConfirmOpen,
+            demoSeedConfirmOpen = demoSeedConfirmOpen,
             statsOpen = statsOpen,
             coachVisible = coachVisible,
             breathActive = breathActive,
