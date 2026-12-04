@@ -47,6 +47,11 @@ except ImportError:  # pragma: no cover - helpful message for creators
 W, H = 2560, 1440
 SQUARE = 1024
 MAX_JPG_BYTES = 5 * 1024 * 1024
+# Adaptive JPEG export starts at this quality and steps down by 5 until the
+# 5 MiB ceiling is met (save_jpg_limited). The marketing-temperature pass
+# raised the floor from 90 to 92 so the re-encoded store art keeps cleaner
+# gradients / text edges.
+JPEG_START_QUALITY = 92
 
 # Default detail frame area (wide 16:9-ish captures): title block above, the
 # glass frame occupies (80,290)-(2480,1360) and aspect_fit never crops edges.
@@ -120,7 +125,24 @@ ACCENT_DEEP = (31, 71, 214)  # #1F47D6
 ACCENT_SOFT = (232, 238, 255)
 WHITE = (255, 255, 255)
 BG_TOP = (252, 250, 245)    # warm milk white
-BG_BOTTOM = (233, 240, 255)  # pale focus blue
+# Warm-paper convergence pass (Glass v1 marketing temperature): the bottom
+# gradient stop is desaturated away from the old cold focus-blue
+# (233,240,255, B-R=22) toward warm milk (B-R=12).
+BG_BOTTOM = (238, 241, 250)  # warm pale paper blue
+# The 2 px brand-blue inner edge of the screenshot frame is kept as a faint
+# glass accent instead of the old alpha-60 blue line that read as a cold frame.
+FRAME_INNER_ACCENT_ALPHA = 28
+# Softened concentric decorative rings: (radius, ACCENT alpha, stroke width).
+# Alpha levels stepped down roughly one notch (the 0.55 -> 0.4 multiplier
+# step) so the rings frame the screenshot without competing with it.
+DECORATIVE_RINGS: tuple[tuple[int, int, int], ...] = (
+    (760, 19, 6),
+    (620, 25, 4),
+    (480, 16, 3),
+)
+# Detail / square canvas bottom stops share the warmed paper temperature.
+DETAIL_BG_BOTTOM = (233, 238, 248)
+SQUARE_BG_BOTTOM = (233, 238, 248)
 GLASS = (255, 253, 248)
 HAIRLINE = (226, 220, 208)
 WOOD_LIGHT = (217, 160, 102)
@@ -303,7 +325,7 @@ def decorative_rings(canvas: Image.Image, box: tuple[int, int, int, int]) -> Non
     d = ImageDraw.Draw(layer)
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    for r, alpha, width in ((760, 26, 6), (620, 34, 4), (480, 22, 3)):
+    for r, alpha, width in DECORATIVE_RINGS:
         d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=ACCENT + (alpha,), width=width)
     canvas.alpha_composite(layer)
 
@@ -368,7 +390,10 @@ def rounded_frame(
         bd = ImageDraw.Draw(canvas)
         bd.rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 230), width=4)
         bd.rounded_rectangle(
-            (x0 + 3, y0 + 3, x1 - 3, y1 - 3), radius=radius - 3, outline=ACCENT + (60,), width=2
+            (x0 + 3, y0 + 3, x1 - 3, y1 - 3),
+            radius=radius - 3,
+            outline=ACCENT + (FRAME_INNER_ACCENT_ALPHA,),
+            width=2,
         )
 
 
@@ -439,7 +464,7 @@ def _draw_woodfish(
 
 def render_focusspace_mock(w: int, h: int, font_path: Path | None = None) -> Image.Image:
     """High-fidelity brand mock of the FocusSpace W1 desk + W2 stats window."""
-    img = gradient_bg((w, h), (252, 250, 245), (236, 241, 252)).convert("RGBA")
+    img = gradient_bg((w, h), (252, 250, 245), (240, 242, 250)).convert("RGBA")
     d = ImageDraw.Draw(img)
     s = h / 900.0
 
@@ -729,7 +754,7 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
 def make_detail(screenshot: Image.Image | None, font_path: Path | None,
                 caption_zh: str, caption_en: str,
                 frame_area: tuple[int, int, int, int] | None = None) -> Image.Image:
-    canvas = gradient_bg((W, H), (255, 255, 255), (228, 238, 255)).convert("RGBA")
+    canvas = gradient_bg((W, H), (255, 255, 255), DETAIL_BG_BOTTOM).convert("RGBA")
     add_glows(canvas)
     d = ImageDraw.Draw(canvas)
     font_cap = load_font(92, 700, font_path)
@@ -805,7 +830,7 @@ def run_detail_set(root: Path, out_dir: Path, font_path: Path | None) -> int:
 
 def make_square_poster(icon: Image.Image | None, font_path: Path | None,
                        title_zh: str, title_en: str) -> Image.Image:
-    canvas = gradient_bg((SQUARE, SQUARE), (255, 255, 255), (226, 237, 255)).convert("RGBA")
+    canvas = gradient_bg((SQUARE, SQUARE), (255, 255, 255), SQUARE_BG_BOTTOM).convert("RGBA")
     add_glows(canvas)
     d = ImageDraw.Draw(canvas)
     if icon is not None:
@@ -829,7 +854,7 @@ def make_square_poster(icon: Image.Image | None, font_path: Path | None,
 
 
 def save_jpg_limited(image: Image.Image, path: Path, max_bytes: int) -> int:
-    quality = 90
+    quality = JPEG_START_QUALITY
     while quality >= 55:
         buf = io.BytesIO()
         image.save(buf, format="JPEG", quality=quality, optimize=True)
