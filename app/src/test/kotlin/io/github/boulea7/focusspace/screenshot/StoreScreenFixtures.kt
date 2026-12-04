@@ -182,6 +182,24 @@ object StoreScreenFixtures {
     }
 
     /**
+     * W2 zero-data fixture (ITEM 4): a fresh controller with the deterministic
+     * clock and NO seeded library, so the stats window renders the
+     * [io.github.boulea7.focusspace.ui.EmptyStatsHero] first item and all KPI
+     * tiles read zero. The checks lock the empty precondition the frame
+     * evidences.
+     */
+    fun emptyStatsController(): FocusController {
+        val clock = MutableClock(epochAt(LocalDate.of(2026, 12, 28), 20, 0))
+        val controller = FocusController.createForScreenshot(appContext(), clock)
+        val stats = controller.state.value.stats
+        check(stats.recent.isEmpty()) { "empty stats fixture must have no recent sessions" }
+        check(stats.todayMinutes == 0) { "empty stats fixture must have 0 today minutes" }
+        check(stats.todayTomatoes == 0) { "empty stats fixture must have 0 today tomatoes" }
+        check(stats.todayFishTaps == 0) { "empty stats fixture must have 0 today fish taps" }
+        return controller
+    }
+
+    /**
      * Seed Dec 1..[sampleToday] through the real controller intents and engine:
      * each day's focus blocks run to natural completion under the fake clock,
      * and the following break is advanced by its real planned length. Fish taps

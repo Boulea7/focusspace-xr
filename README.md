@@ -32,7 +32,11 @@
 - **第二窗口 W2 专注统计**（id `focus_stats`）：今日分钟 / 番茄 / 连续天数 /
   木鱼数四大数字、近 7 天柱状图、可翻页月历打卡、最近 20 条记录、
   **成就徽章墙（12 枚里程碑，纯本地日志派生：番茄 / 连续天数 / 木鱼累计 /
-  连击，金色已解锁与灰阶进度确定性评估，Canvas 自绘徽章无图片资源）**；与 W1 共享
+  连击，金色已解锁与灰阶进度确定性评估，Canvas 自绘徽章无图片资源）**；零记录
+  新用户首屏为居中空状态英雄卡（标题「还没有专注记录」+ 引导文案 + 全宽
+  「去开始第一个专注」CTA，点击关闭统计窗回到 W1）；提前结束的未完成专注按
+  真实秒数记录与展示（如「0 分 12 秒 · 专注」），自然完成与休息行仍显示计划
+  分钟；与 W1 共享
   同一进程 `FocusController` StateFlow。设置「数据」区提供「载入演示数据」：
   一键播种与商店同款的确定性近 28 天记录（今日 128 分钟 · 6 番茄 · 28 天 ·
   36 木鱼击，含确认卡与返回键层级），仅用于体验，可随时用「清空全部统计」删除。
@@ -42,12 +46,13 @@
 
 ## 截图
 
-`store/screens/` 内 19 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
+`store/screens/` 内 20 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
 （Roborazzi 1.49.0 + Robolectric 4.18.1 NATIVE Skia，由 `:app:recordStoreScreens`
 生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 首屏
 双栏同框与 880×600 窄栏回退、运行中英、木鱼特写 / 音效开关 / 音色缩放控件、
 **5 步首启引导（real-coach-step-1..5-zh）**、休息
-呼吸、五轨混音、W2 统计顶部 KPI/7 日图、12 月历锚点帧与 12 枚成就徽章墙，以及
+呼吸、五轨混音、W2 统计顶部 KPI/7 日图、**零记录空状态英雄卡（real-stats-empty-zh）**、
+12 月历锚点帧与 12 枚成就徽章墙，以及
 设置内「载入演示数据」确认卡。它们是 Compose JVM
 渲染帧，**不是 PICO Space Pro 头显真机截图**。
 
@@ -85,6 +90,11 @@
 | --- | --- |
 | ![W2 统计窗口顶部四大数字与七柱图](store/screens/real-stats-top-zh.png) | ![W2 统计窗口 2026 年 12 月历锚点帧](store/screens/real-stats-week-zh.png) |
 | [`real-stats-top-zh.png`](store/screens/real-stats-top-zh.png)：scroll=0 首帧——今日 **128 分钟 / 6 番茄 / 28 天连续 / 36 木鱼** 四瓦片与近 7 日柱状图 `25/50/1/40/75/30/128`（今日柱最高） | [`real-stats-week-zh.png`](store/screens/real-stats-week-zh.png)：月历锚点帧——Header + 完整 2026 年 12 六行月历（今日 28 高亮）+ 图例；四瓦片与周柱被锚点滚动移出视口，月历下方露出成就徽章墙标题、汇总与第一行徽章 |
+
+| W2 零记录首屏 · 居中英雄卡与 CTA（1440×1640） |
+| --- |
+| ![W2 空统计首屏：还没有专注记录、引导文案与去开始第一个专注按钮](store/screens/real-stats-empty-zh.png) |
+| [`real-stats-empty-zh.png`](store/screens/real-stats-empty-zh.png)：全新控制器、无播种的零数据 W2——首项即英雄卡「还没有专注记录」+ 至少 1 分钟口径的引导文案 + 全宽蓝色「去开始第一个专注」（直接接 `StatsWindowContent.onClose`，生产中关闭 W2 回到 W1）；四瓦片与近 7 日图均为 0，月历卡仍在下方。提前结束的未完成行描述用真实秒数（`0 分 12 秒 · 专注` / `0 min 12 sec · Focus`），红色「提前结束」标签保留，由 `RecordDescriptionTest` 与 `EarlyEndRecordControllerTest` 锁定 |
 
 | W2 成就徽章墙 · 12 枚里程碑（1440×1640） |
 | --- |

@@ -139,6 +139,13 @@ import java.io.FileInputStream
  *                                full WeekBarChart seven bars
  *                                (25 / 50 / 1 / 40 / 75 / 30 / 128, today's
  *                                128 bar tallest) with no anchor scrolling
+ *   real-stats-empty-zh.png      W2 720x820dp zero-data library (no seed):
+ *                                the EmptyStatsHero card leads the LazyColumn
+ *                                with「还没有专注记录」, the revised >=1-minute
+ *                                explanation and the full-width blue
+ *                               「去开始第一个专注」CTA (onClose route); the four
+ *                                KPI tiles read 0 and the chart / calendar /
+ *                                achievement wall remain below the hero
  *   real-stats-week-zh.png       W2 same window with the December calendar
  *                                anchored (frameCalendar=true): Header + the
  *                                complete 2026-12 six-week month grid (today
@@ -453,6 +460,21 @@ class StoreScreenScreenshotTest {
             expectedWidthPx = STATS_WIDTH_PX,
             expectedHeightPx = STATS_HEIGHT_PX,
         ) { StatsCaptureHost(controller, frameCalendar = false) }
+    }
+
+    @Test
+    @Config(qualifiers = STATS_QUALIFIERS, application = Application::class)
+    fun realStatsEmptyChinese() {
+        val controller = StoreScreenFixtures.emptyStatsController()
+        captureStorePng(
+            fileName = "real-stats-empty-zh.png",
+            expectedWidthPx = STATS_WIDTH_PX,
+            expectedHeightPx = STATS_HEIGHT_PX,
+        ) {
+            // Scroll=0: the EmptyStatsHero is the first LazyColumn item, with
+            // the four zero KPI tiles / week chart / calendar / wall below.
+            StatsCaptureHost(controller, frameCalendar = false)
+        }
     }
 
     private fun captureStorePng(

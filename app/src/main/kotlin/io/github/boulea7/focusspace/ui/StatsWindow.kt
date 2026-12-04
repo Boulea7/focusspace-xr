@@ -223,6 +223,19 @@ fun StatsWindowContent(
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
                 ) {
+                // ITEM 4 / onboarding W2: a zero-data library leads with the
+                // centered hero card + CTA (closes W2 back to W1); the KPI /
+                // chart / calendar / achievement wall stay below it.
+                if (state.stats.recent.isEmpty()) {
+                    item {
+                        EmptyStatsHero(
+                            copy = copy,
+                            onStart = onClose,
+                            opaque = opaqueSurfaces,
+                        )
+                    }
+                }
+
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -308,35 +321,16 @@ fun StatsWindowContent(
                     )
                 }
 
-                item {
-                    Text(
-                        text = copy.recentTitle,
-                        fontSize = FocusTokens.TitleSmSize,
-                        fontWeight = FocusTokens.WeightSemibold,
-                        color = FocusTokens.TextPrimary,
-                    )
-                }
-
-                if (state.stats.recent.isEmpty()) {
+                if (state.stats.recent.isNotEmpty()) {
                     item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusCardSurface(
-                                    shape = RoundedCornerShape(FocusTokens.RadiusPanel),
-                                    opaque = opaqueSurfaces,
-                                )
-                                .padding(FocusTokens.CardPadding),
-                        ) {
-                            Text(
-                                text = copy.emptyStats,
-                                fontSize = FocusTokens.BodySize,
-                                fontWeight = FocusTokens.WeightMedium,
-                                color = FocusTokens.TextSecondary,
-                            )
-                        }
+                        Text(
+                            text = copy.recentTitle,
+                            fontSize = FocusTokens.TitleSmSize,
+                            fontWeight = FocusTokens.WeightSemibold,
+                            color = FocusTokens.TextPrimary,
+                        )
                     }
-                } else {
+
                     items(state.stats.recent, key = { it.id }) { session ->
                         RecordRow(
                             session = session,
@@ -351,6 +345,50 @@ fun StatsWindowContent(
             ScrollBottomFade(modifier = Modifier.align(Alignment.BottomCenter))
             }
         }
+    }
+}
+
+/**
+ * W2 zero-data hero (ITEM 4 / onboarding F4): the first LazyColumn item when
+ * the log has no recent sessions. It replaces the old one-line empty card with
+ * a titled card, the revised >=1-minute explanation and a full-width primary
+ * CTA that reuses [StatsWindowContent]'s `onClose` route (production closes
+ * W2 via LocalSpatialNavigator and returns to the W1 desk; screenshot hosts
+ * pass an empty lambda). No new icon or asset.
+ */
+@Composable
+private fun EmptyStatsHero(
+    copy: FocusStrings,
+    onStart: () -> Unit,
+    opaque: Boolean,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusCardSurface(
+                shape = RoundedCornerShape(FocusTokens.RadiusPanel),
+                opaque = opaque,
+            )
+            .padding(FocusTokens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+    ) {
+        Text(
+            text = copy.emptyStatsTitle,
+            fontSize = FocusTokens.TitleSmSize,
+            fontWeight = FocusTokens.WeightBold,
+            color = FocusTokens.TextPrimary,
+        )
+        Text(
+            text = copy.emptyStats,
+            fontSize = FocusTokens.BodySize,
+            fontWeight = FocusTokens.WeightMedium,
+            color = FocusTokens.TextSecondary,
+        )
+        FocusPrimaryButton(
+            text = copy.emptyStatsCta,
+            onClick = onStart,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -423,6 +461,26 @@ private fun MonthNavButton(
     }
 }
 
+/**
+ * Recent-record description line (ITEM 4 / onboarding F4-F5). An early-ended
+ * FOCUS block (`completed == false`) reports the REAL active duration from
+ * [FocusSession.actualSeconds] (`0 分 12 秒 · 专注`), so a 12-second trial no
+ * longer masquerades as the planned 25 minutes; naturally completed focus and
+ * both break kinds keep the planned-minute copy. Extracted as an internal pure
+ * function so [io.github.boulea7.focusspace.ui.RecordDescriptionTest] locks
+ * the bilingual contract.
+ */
+internal fun recordDescription(session: FocusSession, copy: FocusStrings): String = when (session.kind) {
+    SessionKind.FOCUS -> if (!session.completed) {
+        copy.recordFocusEarly(session.actualSeconds / 60, session.actualSeconds % 60)
+    } else {
+        copy.recordFocus(session.plannedMinutes)
+    }
+
+    SessionKind.SHORT_BREAK -> copy.recordShortBreak(session.plannedMinutes)
+    SessionKind.LONG_BREAK -> copy.recordLongBreak(session.plannedMinutes)
+}
+
 @Composable
 private fun RecordRow(
     session: FocusSession,
@@ -431,11 +489,7 @@ private fun RecordRow(
     today: java.time.LocalDate,
     opaque: Boolean = false,
 ) {
-    val description = when (session.kind) {
-        SessionKind.FOCUS -> copy.recordFocus(session.plannedMinutes)
-        SessionKind.SHORT_BREAK -> copy.recordShortBreak(session.plannedMinutes)
-        SessionKind.LONG_BREAK -> copy.recordLongBreak(session.plannedMinutes)
-    }
+    val description = recordDescription(session, copy)
     val tag: String
     val tagColor: androidx.compose.ui.graphics.Color
     val tagBg: androidx.compose.ui.graphics.Color
