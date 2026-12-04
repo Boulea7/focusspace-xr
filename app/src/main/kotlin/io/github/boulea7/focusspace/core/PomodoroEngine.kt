@@ -245,6 +245,17 @@ class PomodoroEngine(
         val planned = block?.plannedMs ?: 0L
         val remaining = state.remainingMs(nowMs)
         val active = state.activeElapsedMs(nowMs)
+        // On the READY first screen (and after a break returns to READY) there
+        // is no active block, so remaining is 0 and the old label rendered
+        // "00:00" - a misleading first screen. The ring's big number previews
+        // the focus length that the next Start will run (default 25:00, or the
+        // configured custom length, e.g. 01:00). The arc stays empty because
+        // elapsedProgress still keys off the absent block's planned == 0.
+        val labelMs = if (state.status == PomodoroStatus.READY && block == null) {
+            state.config.focusMs
+        } else {
+            remaining
+        }
         return TimerFrame(
             status = state.status,
             kind = block?.kind,
@@ -253,7 +264,7 @@ class PomodoroEngine(
             activeElapsedMs = active,
             elapsedProgress = if (planned <= 0L) 0.0 else (active.toDouble() / planned).coerceIn(0.0, 1.0),
             remainingProgress = if (planned <= 0L) 0.0 else (remaining.toDouble() / planned).coerceIn(0.0, 1.0),
-            label = FocusTime.formatMmSs(remaining),
+            label = FocusTime.formatMmSs(labelMs),
             roundIndex = state.roundIndex,
             cycleIndex = state.cycleIndex,
         )

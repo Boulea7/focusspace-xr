@@ -56,6 +56,70 @@ class PomodoroEngineTest {
     }
 
     @Test
+    fun readyFrameBeforeStartPreviewsConfiguredFocusDurationWithEmptyArc() {
+        // ITEM 2 (onboarding F3): the READY ring must show the upcoming focus
+        // length (default 25:00), not 00:00, while the progress arc stays empty.
+        val (engine, clock) = newEngine()
+        val ready = engine.frame(clock.now)
+
+        assertEquals(PomodoroStatus.READY, ready.status)
+        assertNull(engine.state.block)
+        assertEquals("25:00", ready.label)
+        assertEquals(0L, ready.plannedMs)
+        assertEquals(0L, ready.remainingMs)
+        assertEquals(0.0, ready.elapsedProgress, 1e-12)
+        assertEquals(0.0, ready.remainingProgress, 1e-12)
+
+        // Starting at the same instant keeps the full 25:00 label.
+        engine.start()
+        assertEquals("25:00", engine.frame(clock.now).label)
+        assertEquals(0.0, engine.frame(clock.now).elapsedProgress, 1e-12)
+    }
+
+    @Test
+    fun readyFrameUsesCustomOneMinuteFocusConfigViaConfigUpdate() {
+        // The controller's custom-duration path reaches the engine through
+        // updateConfig (FocusController.updateSettings -> engine.updateConfig).
+        val (engine, clock) = newEngine(FocusConfig.DEFAULT)
+        val customOneMinute = FocusConfig(
+            focusMinutes = 1,
+            shortBreakMinutes = 5,
+            longBreakMinutes = 15,
+            roundsBeforeLong = 4,
+            longBreakEnabled = true,
+        )
+        engine.updateConfig(customOneMinute)
+
+        assertEquals(PomodoroStatus.READY, engine.state.status)
+        assertEquals("01:00", engine.frame(clock.now).label)
+        assertEquals(0.0, engine.frame(clock.now).elapsedProgress, 1e-12)
+    }
+
+    @Test
+    fun readyLabelReturnsToConfiguredFocusAfterFocusAndShortBreakCycle() {
+        // Run the default 25-min focus to natural completion (auto short break),
+        // then drive the 5-min short break to its end -> READY with round + 1;
+        // the big label must preview 25:00 again rather than stay 00:00.
+        val (engine, clock) = newEngine()
+        engine.start()
+
+        val focusEvents = completeAtDeadline(engine, clock)
+        assertEquals(SessionKind.SHORT_BREAK, (focusEvents.single() as PomodoroEvent.BlockCompleted).nextBlockKind)
+        assertEquals(PomodoroStatus.RUNNING, engine.state.status)
+        assertEquals(SessionKind.SHORT_BREAK, engine.state.block!!.kind)
+
+        val breakEvents = completeAtDeadline(engine, clock)
+        assertNull((breakEvents.single() as PomodoroEvent.BlockCompleted).nextBlockKind)
+
+        assertEquals(PomodoroStatus.READY, engine.state.status)
+        assertNull(engine.state.block)
+        assertEquals(2, engine.state.roundIndex)
+        val ready = engine.frame(clock.now)
+        assertEquals("25:00", ready.label)
+        assertEquals(0.0, ready.elapsedProgress, 1e-12)
+    }
+
+    @Test
     fun tickBeforeDeadlineOnlyUpdatesFrameAndEmitsNothing() {
         val (engine, clock) = newEngine()
         engine.start()
