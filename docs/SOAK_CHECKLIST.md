@@ -136,7 +136,7 @@ adb logcat -d -v time | grep -E "FocusController|FocusWoodfish|FocusSoundscape|F
 ```sh
 export JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
        ANDROID_HOME=$HOME/Library/Android/sdk
-cd /Users/ln/Developer/Personal/focusspace-xr
+cd ~/Developer/Personal/focusspace-xr
 ./gradlew --offline :app:testDebugUnitTest \
   --tests "io.github.boulea7.focusspace.soak.SoakSimulationTest" \
   --tests "io.github.boulea7.focusspace.core.StatsSnapshotCacheTest" \
