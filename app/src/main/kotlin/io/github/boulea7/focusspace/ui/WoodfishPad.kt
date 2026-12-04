@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,7 +66,26 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
 
-private data class FishBurst(val id: Int, val bornMs: Long, val enhanced: Boolean)
+/**
+ * One strike's effect burst. [origin] is the real pointer landing in the fish
+ * Canvas coordinate space (SPEC §5.5.2: the warm-gold halo and 6–8 particles
+ * spread from the strike point); null (keyboard K / non-Compose pinch) falls
+ * back to the Canvas centre.
+ */
+private data class FishBurst(
+    val id: Int,
+    val bornMs: Long,
+    val enhanced: Boolean,
+    val origin: Offset?,
+)
+
+/**
+ * Pure origin selection for a burst: a real strike landing wins; otherwise the
+ * effect centres on the Canvas. Extracted so the visual-logic contract is
+ * JVM-testable without Compose rendering.
+ */
+internal fun burstCenter(origin: Offset?, canvasCenter: Offset): Offset =
+    origin ?: canvasCenter
 
 /**
  * W1's largest interactive piece (SPEC §5.5): an original warm-wood Canvas
@@ -123,6 +144,10 @@ fun WoodfishPad(
     val bursts = remember { mutableStateListOf<FishBurst>() }
     var nowMs by remember { mutableLongStateOf(AndroidClock.uptimeMillis()) }
     var burstSeq by remember { mutableIntStateOf(0) }
+    // Last Compose pointer landing on the fish (fish-local coordinates). The
+    // tap detector below records it on press; the burst effect consumes and
+    // clears it so keyboard K / non-Compose pinch bursts fall back to centre.
+    var lastTapOrigin by remember { mutableStateOf<Offset?>(null) }
     val density = LocalDensity.current
     val risePx = with(density) { 46.dp.toPx() }
 
@@ -143,7 +168,18 @@ fun WoodfishPad(
         if (state.fishTapSeq == 0L) return@LaunchedEffect
         haptics.fishTap(settings.hapticsEnabled)
         val enhanced = state.fishComboDisplay >= 5
-        bursts.add(FishBurst(id = ++burstSeq, bornMs = AndroidClock.uptimeMillis(), enhanced = enhanced))
+        // Consume the recorded landing; null for keyboard / spatial paths that
+        // do not produce a Compose pointer event -> burst centres on the fish.
+        val tapOrigin = lastTapOrigin
+        lastTapOrigin = null
+        bursts.add(
+            FishBurst(
+                id = ++burstSeq,
+                bornMs = AndroidClock.uptimeMillis(),
+                enhanced = enhanced,
+                origin = tapOrigin,
+            ),
+        )
         while (bursts.size > 14) bursts.removeAt(0)
 
         rise.snapTo(0f)
@@ -211,6 +247,14 @@ fun WoodfishPad(
                         detectTransformGestures { _, _, zoom, _ ->
                             if (zoom != 1f) controller.zoomFishScale(zoom)
                         }
+                    }
+                    // Records the real strike landing so the halo/particles
+                    // spread from the tapped point (SPEC §5.5.2). This detector
+                    // only stores the offset; tap counting stays in .clickable.
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = { offset -> lastTapOrigin = offset },
+                        )
                     }
                     .spatialHoverEffect()
                     .clickable(
@@ -386,9 +430,12 @@ private fun DrawScope.drawFishEffects(
     nowMs: Long,
     reduceMotion: Boolean,
 ) {
-    val c = center
+    val canvasCenter = center
     val baseR = minOf(size.width, size.height) * 0.30f
     for (burst in bursts) {
+        // Each burst spreads from its real strike landing; null origins (keyboard
+        // / non-Compose pinch) keep the historical canvas-centre behaviour.
+        val c = burstCenter(burst.origin, canvasCenter)
         val t = ((nowMs - burst.bornMs) / FocusTokens.HaloLifetimeMs.toFloat()).coerceIn(0f, 1f)
         if (reduceMotion) {
             drawCircle(
