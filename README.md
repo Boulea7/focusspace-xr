@@ -29,7 +29,9 @@
   `THIRD_PARTY_NOTICES.md`，无构建依赖）；方块 4-4-4-4、4-7-8、共振 5.5 次/分，
   相位切换轻铃受「阶段提示音」与音量控制。
 - **第二窗口 W2 专注统计**（id `focus_stats`）：今日分钟 / 番茄 / 连续天数 /
-  木鱼数四大数字、近 7 天柱状图、可翻页月历打卡、最近 20 条记录；与 W1 共享
+  木鱼数四大数字、近 7 天柱状图、可翻页月历打卡、最近 20 条记录、
+  **成就徽章墙（12 枚里程碑，纯本地日志派生：番茄 / 连续天数 / 木鱼累计 /
+  连击，金色已解锁与灰阶进度确定性评估，Canvas 自绘徽章无图片资源）**；与 W1 共享
   同一进程 `FocusController` StateFlow。设置「数据」区提供「载入演示数据」：
   一键播种与商店同款的确定性近 28 天记录（今日 128 分钟 · 6 番茄 · 28 天 ·
   36 木鱼击，含确认卡与返回键层级），仅用于体验，可随时用「清空全部统计」删除。
@@ -39,12 +41,12 @@
 
 ## 截图
 
-`store/screens/` 内 13 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
+`store/screens/` 内 14 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
 （Roborazzi 1.49.0 + Robolectric 4.18.1 NATIVE Skia，由 `:app:recordStoreScreens`
 生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 首屏
 双栏同框与 880×600 窄栏回退、运行中英、木鱼特写 / 音效开关 / 音色缩放控件、休息
-呼吸、五轨混音、W2 统计顶部 KPI/7 日图及 12 月历锚点帧，以及设置内「载入演示
-数据」确认卡。它们是 Compose JVM
+呼吸、五轨混音、W2 统计顶部 KPI/7 日图、12 月历锚点帧与 12 枚成就徽章墙，以及
+设置内「载入演示数据」确认卡。它们是 Compose JVM
 渲染帧，**不是 PICO Space Pro 头显真机截图**。
 
 | W1 首屏双栏 · 生产默认 1120×720（2240×1440） | W1 窄断点回退 · 880×600（1760×1200） |
@@ -75,7 +77,12 @@
 | W2 统计顶部 · 四大数字与近 7 日图（1440×1640） | W2 统计 · 12 月历打卡（1440×1640） |
 | --- | --- |
 | ![W2 统计窗口顶部四大数字与七柱图](store/screens/real-stats-top-zh.png) | ![W2 统计窗口 2026 年 12 月历锚点帧](store/screens/real-stats-week-zh.png) |
-| [`real-stats-top-zh.png`](store/screens/real-stats-top-zh.png)：scroll=0 首帧——今日 **128 分钟 / 6 番茄 / 28 天连续 / 36 木鱼** 四瓦片与近 7 日柱状图 `25/50/1/40/75/30/128`（今日柱最高） | [`real-stats-week-zh.png`](store/screens/real-stats-week-zh.png)：月历锚点帧——Header + 完整 2026 年 12 六行月历（今日 28 高亮）+ 图例 + 最近记录；四瓦片与周柱被锚点滚动移出视口 |
+| [`real-stats-top-zh.png`](store/screens/real-stats-top-zh.png)：scroll=0 首帧——今日 **128 分钟 / 6 番茄 / 28 天连续 / 36 木鱼** 四瓦片与近 7 日柱状图 `25/50/1/40/75/30/128`（今日柱最高） | [`real-stats-week-zh.png`](store/screens/real-stats-week-zh.png)：月历锚点帧——Header + 完整 2026 年 12 六行月历（今日 28 高亮）+ 图例；四瓦片与周柱被锚点滚动移出视口，月历下方露出成就徽章墙标题、汇总与第一行徽章 |
+
+| W2 成就徽章墙 · 12 枚里程碑（1440×1640） |
+| --- |
+| ![W2 成就徽章墙：8 枚金色已解锁与 4 枚灰阶进度](store/screens/real-stats-achievements-zh.png) |
+| [`real-stats-achievements-zh.png`](store/screens/real-stats-achievements-zh.png)：`frameAchievements` 锚定徽章墙卡顶 12 dp——「已解锁 8 / 12 枚」与 3×4 Canvas 自绘徽章（初次专注 / 十枚番茄 / 连续 3·7·28 天 / 木鱼百击 / 连击 x10·x25 为金色解锁；五十 / 百枚番茄 40/50、40/100 与木鱼千击 / 万击 692/1000、692/10000 为灰阶进度），状态全部由现有日志纯函数派生，无新持久化 |
 
 头显真机截图（建议 2560×1440）、<3 分钟真实实录与 30 分钟 soak 报告仍按
 [`docs/SPEC.md`](docs/SPEC.md) §11.4 与 [`docs/SOAK_CHECKLIST.md`](docs/SOAK_CHECKLIST.md)
@@ -94,7 +101,8 @@
 
 `store/detail-1.jpg` … `store/detail-7.jpg` 七张 2560×1440 详情图已全部由
 JVM 真实 Compose 帧经 `tools/make_poster.py --detail-set` 合成（木鱼特写 →
-首屏双栏 → 运行连击 → W2 顶部 KPI/7 日图 → 月历 → 呼吸引导 → 五轨声景），
+首屏双栏 → 成就徽章墙 28 天成长线 → W2 顶部 KPI/7 日图 → 月历与徽章墙初览 →
+呼吸引导 → 五轨声景），
 `vibelab.yaml` 的 `detail_images` 已列满 7 项；方海报（1024×1024）、图标与
 逐帧叙事表见 [`store/README.md`](store/README.md)。头显 2560×1440 真机帧仍是
 可选增强，不影响当前 JVM 真实帧物料的完整性。
@@ -115,11 +123,12 @@ JVM 真实 Compose 帧经 `tools/make_poster.py --detail-set` 合成（木鱼特
 ## 构建与测试
 
 ```sh
-# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（21 个测试类、130 个用例，
+# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（22 个测试类、136 个用例，
 # XML 汇总 0 failures / 0 errors / 0 skipped；含 45 模拟分钟固定种子 soak 仿真、
 # 统计快照缓存、音频资源生命周期、落盘并发/恢复、呼吸时序、
 # i18n 中英字段 parity、Manifest 零权限门禁、音频再生成字节比对、
-# 28 天演示数据播种确定性/控制器回归与 Roborazzi Compose 商店渲染测试）
+# 28 天演示数据播种确定性/控制器回归、12 枚成就徽章评估与
+# Roborazzi Compose 商店渲染测试）
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline assembleDebug testDebugUnitTest

@@ -61,6 +61,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
+ * LazyColumn item index of [AchievementsSection] inside [StatsWindowContent]:
+ * 0 = four KPI tiles, 1 = week chart card, 2 = calendar card, 3 =
+ * achievement wall, 4 = recent-title (followed by the recent record items).
+ * Used only by the test-only `frameAchievements` anchor bootstrap.
+ */
+private const val ACHIEVEMENTS_ITEM_INDEX: Int = 3
+
+/**
  * W2 independent statistics window (SPEC §5.9 / §6, id
  * [FocusController.FOCUS_STATS_WINDOW_ID]). It is read-only over the same
  * [FocusController.state] as W1: four big numbers, the 7-day chart, the
@@ -82,6 +90,9 @@ fun StatsWindowContent(
     // first frame stopping at scroll=0 with the calendar bottom clipped.
     frameCalendar: Boolean = false,
     calendarTopInsetDp: Int = 12,
+    // Test-only store framing: when true, after the first layout the list
+    // scrolls so the achievement wall card top sits at the same 12 dp inset.
+    frameAchievements: Boolean = false,
 ) {
     val state by controller.state.collectAsState()
     val copy = FocusStringsBank.forLocale(state.settings.locale)
@@ -100,6 +111,7 @@ fun StatsWindowContent(
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     var calendarCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var achievementsCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var listCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     LaunchedEffect(frameCalendar, calendarCoords, listCoords) {
         if (!frameCalendar) return@LaunchedEffect
@@ -109,6 +121,24 @@ fun StatsWindowContent(
         val visualTop = calendarAnchor.positionInRoot().y - listViewport.positionInRoot().y
         // LazyColumn applies scroll internally; a raw delta moves the list so
         // the calendar card lands `insetPx` below the viewport top.
+        val delta = visualTop - insetPx
+        if (kotlin.math.abs(delta) > 0.5f) listState.dispatchRawDelta(delta)
+    }
+    LaunchedEffect(frameAchievements, achievementsCoords, listCoords) {
+        if (!frameAchievements) return@LaunchedEffect
+        val listViewport = listCoords ?: return@LaunchedEffect
+        val anchorCoords = achievementsCoords
+        // The achievement wall is the 4th LazyColumn item and sits fully below
+        // the scroll-0 viewport, so it is not composed yet and its position
+        // callback is null. Jump to its item index first; the coordinate
+        // callback then re-launches this effect and applies the exact 12 dp
+        // inset delta (same math as the calendar anchor).
+        if (anchorCoords == null) {
+            listState.scrollToItem(ACHIEVEMENTS_ITEM_INDEX)
+            return@LaunchedEffect
+        }
+        val insetPx = with(density) { calendarTopInsetDp.dp.toPx() }.roundToInt()
+        val visualTop = anchorCoords.positionInRoot().y - listViewport.positionInRoot().y
         val delta = visualTop - insetPx
         if (kotlin.math.abs(delta) > 0.5f) listState.dispatchRawDelta(delta)
     }
@@ -246,6 +276,22 @@ fun StatsWindowContent(
                     ) {
                         MonthCalendar(calendar = calendar, today = today, copy = copy)
                     }
+                }
+
+                item {
+                    AchievementsSection(
+                        log = state.log,
+                        today = today,
+                        copy = copy,
+                        opaque = opaqueSurfaces,
+                        modifier = if (frameAchievements) {
+                            Modifier.onGloballyPositioned { coordinates ->
+                                achievementsCoords = coordinates
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
                 }
 
                 item {

@@ -41,9 +41,9 @@ app:
   detail_images:                  # 1-7 张，每张 2560x1440 <= 5 MiB
     - store/detail-1.jpg          # 木鱼特写（340dp 英雄卡 + 连击 x5）
     - store/detail-2.jpg          # W1 首屏双栏：计时环与木鱼同框
-    - store/detail-3.jpg          # 25/5 专注进行中 · 连击 x5
+    - store/detail-3.jpg          # W2 成就徽章墙（12 枚徽章 · 28 天种子）
     - store/detail-4.jpg          # W2 统计顶部：四大数字与近 7 日图
-    - store/detail-5.jpg          # W2 月历打卡 · 最近记录
+    - store/detail-5.jpg          # W2 月历打卡 · 成就墙初览
     - store/detail-6.jpg          # 休息呼吸引导 · 方块 4-4-4-4
     - store/detail-7.jpg          # 五轨声景混音 · 独立开关与音量
   videos: []                      # 选填，最多 3 个 {file, cover}，MP4 1080p/1440p <=500 MiB

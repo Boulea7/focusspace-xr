@@ -58,8 +58,8 @@ PORTRAIT_DETAIL_FRAME_AREA: tuple[int, int, int, int] = (760, 280, 1800, 1380)
 # Ordered seven-image store detail matrix (Vibe Lab allows 1-7 images, each
 # exactly 2560x1440 JPG <= 5 MiB). Each entry is
 #   (source PNG under store/screens/, Chinese caption, English caption, output JPG)
-# The narrative runs hook art -> dual-column first screen -> live running state
-# -> W2 KPIs/chart -> calendar -> breathing -> soundscape mixer.
+# The narrative runs hook art -> dual-column first screen -> achievement wall
+# (28-day growth path) -> W2 KPIs/chart -> calendar -> breathing -> soundscape.
 DETAIL_SET_MANIFEST: list[tuple[str, str, str, str]] = [
     (
         "real-desk-fish-strike-zh.png",
@@ -74,9 +74,9 @@ DETAIL_SET_MANIFEST: list[tuple[str, str, str, str]] = [
         "detail-2.jpg",
     ),
     (
-        "real-desk-running-zh.png",
-        "25/5 专注进行中 · 连击 x5",
-        "25/5 focus running, combo x5",
+        "real-stats-achievements-zh.png",
+        "成就徽章墙 · 28 天成长线",
+        "Achievement wall: a 28-day growth path",
         "detail-3.jpg",
     ),
     (
@@ -87,8 +87,8 @@ DETAIL_SET_MANIFEST: list[tuple[str, str, str, str]] = [
     ),
     (
         "real-stats-week-zh.png",
-        "月历打卡 · 最近记录",
-        "Month calendar and recent sessions",
+        "月历打卡 · 成就墙初览",
+        "Month calendar with the achievement wall",
         "detail-5.jpg",
     ),
     (

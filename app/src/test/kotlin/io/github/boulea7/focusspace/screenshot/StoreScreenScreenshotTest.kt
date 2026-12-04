@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.boulea7.focusspace.core.Achievements
 import io.github.boulea7.focusspace.core.AppLanguage
 import io.github.boulea7.focusspace.i18n.FocusStringsBank
 import io.github.boulea7.focusspace.state.FocusController
@@ -121,9 +122,26 @@ import java.io.FileInputStream
  *   real-stats-week-zh.png       W2 same window with the December calendar
  *                                anchored (frameCalendar=true): Header + the
  *                                complete 2026-12 six-week month grid (today
- *                                cell 28 accented) + legend + first recent
- *                                records; the four StatTiles and the week
- *                                chart are scrolled above the viewport
+ *                                cell 28 accented) + legend; the four
+ *                                StatTiles and the week chart are scrolled
+ *                                above the viewport. The achievement wall
+ *                                inserted directly below the calendar now
+ *                                appears at the bottom of this anchor frame
+ *                                (its title / summary and the first badge
+ *                                row); the recent-records list is pushed
+ *                                further down and is no longer part of this
+ *                                frame's evidence
+ *   real-stats-achievements-zh.png
+ *                                W2 720x820dp with frameAchievements=true:
+ *                                the achievement-wall card top is anchored at
+ *                                the 12dp inset, so the summary
+ *                                「已解锁 8 / 12 枚」and all three rows of
+ *                                four self-drawn Canvas badges are complete:
+ *                                8 warm-gold unlocked (first focus, 10
+ *                                tomatoes, 3/7/28-day streaks, 100 fish
+ *                                taps, combo x10 and x25) and 4 grey
+ *                                progress tiles (tomatoes 40/50 and
+ *                                40/100, fish 692/1000 and 692/10000)
  *
  * The W1 middle area is a BoxWithConstraints: content width >= 900dp selects
  * the two independent scroll columns (left: banner / timer / full config when
@@ -342,7 +360,41 @@ class StoreScreenScreenshotTest {
             fileName = "real-stats-week-zh.png",
             expectedWidthPx = STATS_WIDTH_PX,
             expectedHeightPx = STATS_HEIGHT_PX,
-        ) { StatsCaptureHost(controller, frameCalendar = true) }
+        ) {
+            // The achievement wall now follows the calendar; a 0 dp calendar
+            // inset scrolls the calendar card to the list top so the viewport
+            // fold lands in the gap after the wall's first complete badge row
+            // instead of cutting its status labels.
+            StatsCaptureHost(controller, frameCalendar = true, calendarTopInsetDp = WEEK_CALENDAR_ANCHOR_INSET_DP)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = STATS_QUALIFIERS, application = Application::class)
+    fun realStatsAchievementsChinese() {
+        val controller = StoreScreenFixtures.statsController()
+        // Lock the evaluated wall state for the 28-day seed library before
+        // rendering: exactly 8 unlocked badges and the four progress tiles.
+        val badges = Achievements.evaluate(
+            controller.state.value.log,
+            controller.state.value.stats.today,
+        )
+        assertEquals(12, badges.size)
+        assertEquals(8, badges.count { it.unlocked })
+        val byId = badges.associateBy { it.id }
+        assertEquals(40, byId.getValue("tomatoes_50").progress)
+        assertEquals(692, byId.getValue("fish_1000").progress)
+        assertTrue(byId.getValue("combo_25").unlocked)
+        // Progress is clamped to the target (combo_25 target 25); the seeded
+        // per-day best combos actually peak at 37 (day offset 11 formula).
+        assertEquals(25, byId.getValue("combo_25").progress)
+        assertEquals(37, controller.state.value.log.bestComboByDate.values.maxOrNull())
+
+        captureStorePng(
+            fileName = "real-stats-achievements-zh.png",
+            expectedWidthPx = STATS_WIDTH_PX,
+            expectedHeightPx = STATS_HEIGHT_PX,
+        ) { StatsCaptureHost(controller, frameAchievements = true) }
     }
 
     @Test
@@ -496,13 +548,20 @@ class StoreScreenScreenshotTest {
 
     /** Host for the independent 720x820dp W2 statistics window content. */
     @Composable
-    private fun StatsCaptureHost(controller: FocusController, frameCalendar: Boolean = false) {
+    private fun StatsCaptureHost(
+        controller: FocusController,
+        frameCalendar: Boolean = false,
+        frameAchievements: Boolean = false,
+        calendarTopInsetDp: Int = 12,
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
             StoreBackdrop(modifier = Modifier.fillMaxSize())
             StatsWindowContent(
                 controller = controller,
                 onClose = { },
                 frameCalendar = frameCalendar,
+                frameAchievements = frameAchievements,
+                calendarTopInsetDp = calendarTopInsetDp,
             )
         }
     }
@@ -533,6 +592,11 @@ class StoreScreenScreenshotTest {
         const val STATS_QUALIFIERS = "w720dp-h820dp-xhdpi"
         const val STATS_WIDTH_PX = 1440
         const val STATS_HEIGHT_PX = 1640
+
+        // After the achievement wall was inserted below the calendar, the week
+        // anchor uses a tight 0 dp inset so the fold clears the first badge
+        // row's status line (cuts in the inter-row gap).
+        const val WEEK_CALENDAR_ANCHOR_INSET_DP = 0
 
         // Soundscape card real width 1048dp + 2*24dp host padding = 1096dp;
         // the card wraps its title/hint/five 72dp rows to ~612dp tall, so a

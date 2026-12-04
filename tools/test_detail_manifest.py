@@ -69,6 +69,16 @@ class DetailSetManifestTest(unittest.TestCase):
         self.assertLess(portrait_w * portrait_h, wide_w * wide_h)
         self.assertGreater(portrait_h / portrait_w, wide_h / wide_w)
 
+    def test_detail3_source_is_achievements_wall(self) -> None:
+        # Candidate #2 replaces the narrative-duplicate running frame at
+        # detail-3 with the new 12-badge achievement wall (output name stays
+        # detail-3.jpg so vibelab.yaml detail_images structure is unchanged).
+        self.assertEqual(
+            "real-stats-achievements-zh.png",
+            mp.DETAIL_SET_MANIFEST[2][0],
+        )
+        self.assertEqual("detail-3.jpg", mp.DETAIL_SET_MANIFEST[2][3])
+
 
 if __name__ == "__main__":
     unittest.main()
