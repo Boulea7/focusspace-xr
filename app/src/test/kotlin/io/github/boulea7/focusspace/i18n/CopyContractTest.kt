@@ -81,6 +81,69 @@ class CopyContractTest {
     }
 
     @Test
+    fun copyCalibrationBatchWordingContract() {
+        // Onboarding F9/F14/F17 wording calibration: honest haptic scope, the
+        // correct Settings back-hint hierarchy, unified Wooden fish / Forest
+        // birds terminology and idiomatic English completion / end-confirm copy.
+        val zh = FocusStringsBank.ZH_CN
+        val en = FocusStringsBank.EN_US
+
+        // ① Haptics label describes the real gating (select / commit / fish tap).
+        assertTrue(zh.hapticsEnabled.contains("点选"))
+        assertEquals(
+            "操作触觉反馈（点选、开始/结束与木鱼敲击）",
+            zh.hapticsEnabled,
+        )
+        assertTrue(
+            "EN haptics label must name woodfish strikes: ${en.hapticsEnabled}",
+            en.hapticsEnabled.contains("woodfish strikes"),
+        )
+        assertEquals(
+            "Haptic feedback for taps, commits and woodfish strikes",
+            en.hapticsEnabled,
+        )
+
+        // ② Settings back hint states the correct layer order (dialogs first).
+        assertEquals(
+            "按 Esc 或手柄 B 关闭设置，返回专注主界面；有确认弹窗时先关闭弹窗。",
+            zh.settingsBackHint,
+        )
+        assertEquals(
+            "Press Esc or controller B to close Settings and return to the desk; confirm dialogs close first.",
+            en.settingsBackHint,
+        )
+
+        // ③ Unified "Wooden fish" term for the sound toggle (identifier Woodfish stays).
+        assertEquals("Wooden fish sound", en.woodfishSoundEnabled)
+        assertEquals("木鱼音效", zh.woodfishSoundEnabled)
+        assertEquals("Wooden fish", en.fishTitle)
+        assertEquals("Wooden fish", en.timbreSection)
+
+        // ④ Birds channel label is the full "Forest birds".
+        assertEquals("Forest birds", en.channelBirds)
+        assertEquals("林鸟", zh.channelBirds)
+
+        // ⑤ Completion body carries (minutes, round, roundsTotal) in both locales.
+        assertEquals("25 min · Pomodoro 1 of 4", en.focusCompleteBody(25, 1, 4))
+        assertTrue(
+            "ZH completion body must keep the per-cycle tomato wording: " +
+                zh.focusCompleteBody(25, 1, 4),
+            zh.focusCompleteBody(25, 1, 4).contains("本轮第 1 个番茄"),
+        )
+        assertEquals("25 分钟 · 本轮第 4 个番茄", zh.focusCompleteBody(25, 4, 4))
+
+        // ⑥ End-confirm English is idiomatic and keeps the seconds fact.
+        val enEndBody = en.endConfirmBody(0, 12)
+        assertTrue("EN end-confirm body must mention 12 seconds: $enEndBody", enEndBody.contains("12 seconds"))
+        assertEquals(
+            "You focused for 0 minutes and 12 seconds. This will be saved to your stats.",
+            enEndBody,
+        )
+        // ZH end-confirm copy is unchanged by this batch.
+        assertEquals("已专注 0 分 12 秒，将记入统计。", zh.endConfirmBody(0, 12))
+    }
+
+    @Test
     fun coachTourKeysAreCompleteAndStepThreeNamesStartFocus() {
         val zh = FocusStringsBank.ZH_CN
         val en = FocusStringsBank.EN_US

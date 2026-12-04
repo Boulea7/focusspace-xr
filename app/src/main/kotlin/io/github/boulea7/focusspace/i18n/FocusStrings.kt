@@ -98,7 +98,8 @@ data class FocusStrings(
 
     // Completion panels
     val focusCompleteTitle: String,
-    val focusCompleteBody: (Int, Int) -> String,
+    /** (focusMinutes, roundIndex 1-based in the cycle, roundsBeforeLong total). */
+    val focusCompleteBody: (Int, Int, Int) -> String,
     val breakCompleteTitle: String,
     val breakCompleteBody: String,
     val completionAck: String,
@@ -318,8 +319,8 @@ object FocusStringsBank {
         endAndRecordButton = "结束并记录",
 
         focusCompleteTitle = "本次专注完成",
-        focusCompleteBody = { minutes, round ->
-            "$minutes 分钟 · 本轮第 $round 个番茄"
+        focusCompleteBody = { m, r, _ ->
+            "$m 分钟 · 本轮第 $r 个番茄"
         },
         breakCompleteTitle = "休息结束",
         breakCompleteBody = "休息完成，准备好开始下一个专注块。",
@@ -429,7 +430,7 @@ object FocusStringsBank {
         textLarge = "大",
         reduceMotion = "减少动效",
         feedbackSection = "触觉与音效",
-        hapticsEnabled = "短触觉反馈（仅提交与敲击）",
+        hapticsEnabled = "操作触觉反馈（点选、开始/结束与木鱼敲击）",
         cueSoundEnabled = "阶段提示音",
         cueVolumeLabel = "提示音音量",
         timbreSection = "电子木鱼",
@@ -451,7 +452,7 @@ object FocusStringsBank {
         demoSeedConfirmButton = "载入演示数据",
         aboutSection = "关于",
         aboutBody = "FocusSpace 专注舱 v0.1.0\n离线运行 · 无账号 · 无数据收集 · 不申请网络权限\n产品代码 MIT；音频为 CC0 或脚本合成，见 ASSET_CREDITS.md",
-        settingsBackHint = "Esc 或手柄 B 按层级返回：设置 → 确认卡 → 主界面",
+        settingsBackHint = "按 Esc 或手柄 B 关闭设置，返回专注主界面；有确认弹窗时先关闭弹窗。",
 
         capsuleFocus = { mmss, tomatoes, fish ->
             "专注中 $mmss · 今日 $tomatoes 番茄 · $fish 击"
@@ -536,14 +537,14 @@ object FocusStringsBank {
 
         endConfirmTitle = "End this focus session?",
         endConfirmBody = { minutes, seconds ->
-            "You focused for $minutes min $seconds sec. It will be recorded."
+            "You focused for $minutes minutes and $seconds seconds. This will be saved to your stats."
         },
         continueFocusButton = "Continue focus",
         endAndRecordButton = "End and record",
 
         focusCompleteTitle = "Focus block complete",
-        focusCompleteBody = { minutes, round ->
-            "$minutes min · tomato #$round this cycle"
+        focusCompleteBody = { m, r, total ->
+            "$m min · Pomodoro $r of $total"
         },
         breakCompleteTitle = "Break finished",
         breakCompleteBody = "Break complete. Ready for the next focus block.",
@@ -563,13 +564,13 @@ object FocusStringsBank {
         fishTapDesc = { n -> "Tap the wooden fish; $n taps today" },
         fishHint = "Look at the fish and pinch, or press K",
         fishPlusOne = "+1",
-        woodfishSoundEnabled = "Woodfish sound",
+        woodfishSoundEnabled = "Wooden fish sound",
         fishComboFloat = { n -> "Combo x$n" },
 
         soundTitle = "Soundscape mix",
         soundHint = "Mix all five tracks; drag a slider to adjust volume",
         channelRain = "Rain",
-        channelBirds = "Forest",
+        channelBirds = "Forest birds",
         channelWind = "Wind",
         channelWhite = "White noise",
         channelBrown = "Brown noise",
@@ -653,7 +654,7 @@ object FocusStringsBank {
         textLarge = "Large",
         reduceMotion = "Reduce motion",
         feedbackSection = "Haptics & sound",
-        hapticsEnabled = "Short haptics (commit and fish taps only)",
+        hapticsEnabled = "Haptic feedback for taps, commits and woodfish strikes",
         cueSoundEnabled = "Stage cue sounds",
         cueVolumeLabel = "Cue volume",
         timbreSection = "Wooden fish",
@@ -675,7 +676,7 @@ object FocusStringsBank {
         demoSeedConfirmButton = "Load demo data",
         aboutSection = "About",
         aboutBody = "FocusSpace v0.1.0\nOffline · No account · No data collection · No network permission\nMIT code; CC0 or script-synthesised audio; see ASSET_CREDITS.md",
-        settingsBackHint = "Esc or controller B goes back layer by layer: settings → confirm card → main",
+        settingsBackHint = "Press Esc or controller B to close Settings and return to the desk; confirm dialogs close first.",
 
         capsuleFocus = { mmss, tomatoes, fish ->
             "Focus $mmss · $tomatoes tomatoes today · $fish taps"

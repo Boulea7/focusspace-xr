@@ -1384,7 +1384,11 @@ private fun CompletionOverlay(
                 color = FocusTokens.TextPrimary,
             )
             Text(
-                text = copy.focusCompleteBody(session.plannedMinutes, session.roundIndex),
+                text = copy.focusCompleteBody(
+                    session.plannedMinutes,
+                    session.roundIndex,
+                    state.settings.roundsBeforeLong,
+                ),
                 fontSize = FocusTokens.BodySize,
                 fontWeight = FocusTokens.WeightMedium,
                 color = FocusTokens.TextSecondary,

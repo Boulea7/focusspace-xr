@@ -64,7 +64,7 @@
 | W1 运行中 · 中文（2240×1440） | W1 Running · English（2240×1440） |
 | --- | --- |
 | ![W1 专注舱运行中中文](store/screens/real-desk-running-zh.png) | ![W1 running English](store/screens/real-desk-running-en.png) |
-| [`real-desk-running-zh.png`](store/screens/real-desk-running-zh.png)：25/5 专注 RUNNING、蓝色进度环、第 1/4 轮、木鱼今日 36 击与连击 x5 的双栏锚定帧 | [`real-desk-running-en.png`](store/screens/real-desk-running-en.png)：同一帧状态的完整英文 locale（Focusing / Round 1 / 4 / 36 taps today / Combo x5 / Woodfish sound），栏序与尺寸和中文一致 |
+| [`real-desk-running-zh.png`](store/screens/real-desk-running-zh.png)：25/5 专注 RUNNING、蓝色进度环、第 1/4 轮、木鱼今日 36 击与连击 x5 的双栏锚定帧 | [`real-desk-running-en.png`](store/screens/real-desk-running-en.png)：同一帧状态的完整英文 locale（Focusing / Round 1 / 4 / 36 taps today / Combo x5 / Wooden fish sound），栏序与尺寸和中文一致 |
 
 | 木鱼特写（2240×1440） | 木鱼音色 / 缩放控件（2240×1440） |
 | --- | --- |
