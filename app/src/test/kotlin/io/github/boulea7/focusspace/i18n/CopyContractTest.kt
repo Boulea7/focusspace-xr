@@ -65,4 +65,18 @@ class CopyContractTest {
             zh.calendarLegend.contains("灰格为未来日期"),
         )
     }
+
+    @Test
+    fun lockedConfigSummaryUsesUnitisedMinutesAndCadence() {
+        val zh = FocusStringsBank.ZH_CN
+        val en = FocusStringsBank.EN_US
+
+        assertEquals("番茄配置 · 25/5 分钟 · 每 4 块长休", zh.configLockedSummary(25, 5, 4))
+        assertEquals(
+            "Pomodoro · 25/5 min · long break every 4 blocks",
+            en.configLockedSummary(25, 5, 4),
+        )
+        assertEquals("进行中锁定 · 下次开始可改", zh.configLockedHint)
+        assertEquals("Locked · editable next session", en.configLockedHint)
+    }
 }

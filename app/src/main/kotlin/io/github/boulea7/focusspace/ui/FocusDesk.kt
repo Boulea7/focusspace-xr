@@ -41,8 +41,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -304,8 +306,10 @@ internal enum class DeskScrollAnchor { TIMER_CARD, FISH_CARD, FISH_CONTROLS }
  */
 private const val WIDE_LAYOUT_MIN_CONTENT_DP = 900
 
-/** Height of the bottom scroll-edge fade in dp (subtle ~24 dp gradient). */
-private const val SCROLL_FADE_HEIGHT_DP = 24
+/** Height of the bottom scroll-edge fade in dp. The W1 fade is strengthened
+ *  to a 40 dp three-stop gradient so the break anchor inset band only covers
+ *  blank surface (glass P1-2 residual glyph). */
+private const val SCROLL_FADE_HEIGHT_DP = 40
 
 /**
  * Wide right-column hero fish base in dp. The tuning rows are hidden in the
@@ -566,7 +570,14 @@ internal fun FocusDeskContent(
                                 haptics = haptics,
                                 fishBaseSize = WIDE_FISH_BASE_DP.dp,
                                 verticalSpacing = WIDE_FISH_VERTICAL_SPACING_DP.dp,
-                                showTuningControls = false,
+                                // Production (anchorSection == null) keeps the
+                                // compact hero without tuning rows. The
+                                // test-only FISH_CONTROLS framing must compose
+                                // the timbre / scale block so
+                                // controlsAnchorModifier has a positioned node
+                                // to anchor; otherwise the anchor is a no-op and
+                                // the frame silently captures scroll=0.
+                                showTuningControls = anchorSection == DeskScrollAnchor.FISH_CONTROLS,
                                 modifier = Modifier
                                     .padding(bottom = WIDE_FISH_CARD_BOTTOM_GAP_DP.dp)
                                     .then(
@@ -770,7 +781,10 @@ private fun TopBar(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(FocusTokens.Success),
+                            .background(FocusTokens.Success)
+                            // Wire the previously dead statsOpenBadgeDesc key so
+                            // the green open-state dot is announced.
+                            .semantics { contentDescription = copy.statsOpenBadgeDesc },
                     )
                 }
             }
@@ -780,8 +794,11 @@ private fun TopBar(
             modifier = Modifier.focusHitTarget(),
             shape = RoundedCornerShape(FocusTokens.RadiusControl),
             colors = ButtonDefaults.buttonColors(
-                containerColor = FocusTokens.Accent,
-                contentColor = FocusTokens.TextOnAccent,
+                // The language switch is a chrome control like the stats /
+                // settings buttons: GlassInput square with deep-blue ink, not a
+                // second high-saturation blue block in the top bar.
+                containerColor = FocusTokens.GlassInput,
+                contentColor = FocusTokens.AccentPressed,
             ),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 10.dp),
         ) {
@@ -789,7 +806,7 @@ private fun TopBar(
                 text = langLabel,
                 fontSize = FocusTokens.BodySize,
                 fontWeight = FocusTokens.WeightBold,
-                color = FocusTokens.TextOnAccent,
+                color = FocusTokens.AccentPressed,
             )
         }
         IconButton(
@@ -851,11 +868,10 @@ private fun LockedConfigSummary(
     modifier: Modifier = Modifier,
 ) {
     val settings = state.settings
-    val presetLabel = when (settings.focusPresetId) {
-        FocusPreset.PRESET_25_5.id -> copy.preset25
-        FocusPreset.PRESET_50_10.id -> copy.preset50
-        else -> "${settings.customFocusMin}/${settings.customShortMin}"
-    }
+    // The locked row reports the resolved minute values of the running config
+    // (preset or custom) plus the long-break cadence, in the unit-ised copy
+    // contract configLockedSummary(focusMin, shortBreakMin, rounds).
+    val cfg = settings.focusConfig()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -873,26 +889,35 @@ private fun LockedConfigSummary(
             tint = FocusTokens.AccentPressed,
             modifier = Modifier.size(20.dp),
         )
+        // The unitised config contract is the primary copy: measure it at its
+        // intrinsic single-line width (Ellipsis is only a last-resort safety).
+        // The hint pill owns the flexible remainder and is the element that
+        // ellipsizes when a locale (EN) is wider than the column.
         Text(
-            text = copy.configLockedSummary(presetLabel, settings.roundsBeforeLong),
+            text = copy.configLockedSummary(cfg.focusMinutes, cfg.shortBreakMinutes, settings.roundsBeforeLong),
             fontSize = FocusTokens.MetaSize,
             fontWeight = FocusTokens.WeightSemibold,
             color = FocusTokens.TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+        Box(
             modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = copy.configLockedHint,
-            fontSize = FocusTokens.CaptionSize,
-            fontWeight = FocusTokens.WeightMedium,
-            color = FocusTokens.AccentPressed,
-            maxLines = 1,
-            modifier = Modifier
-                .clip(RoundedCornerShape(FocusTokens.RadiusPill))
-                .background(FocusTokens.AccentSoft)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Text(
+                text = copy.configLockedHint,
+                fontSize = FocusTokens.CaptionSize,
+                fontWeight = FocusTokens.WeightMedium,
+                color = FocusTokens.AccentPressed,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(FocusTokens.RadiusPill))
+                    .background(FocusTokens.AccentSoft)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
     }
 }
 
@@ -903,7 +928,8 @@ private fun LockedConfigSummary(
  * `todayMinutes` counted focus minutes), so it adds no state, intent or
  * persistence; the screenshot fixture therefore renders the seeded
  * 6 rounds / 128 minutes. The row is sized like the locked summary and stays
- * fully above the column's 24 dp bottom fade at 1120x720 scroll=0.
+ * fully above the column's strengthened 40 dp three-stop bottom fade at
+ * 1120x720 scroll=0.
  */
 @Composable
 private fun TodayFocusSummary(
@@ -1022,6 +1048,16 @@ private fun TimerSection(
                     fontWeight = FocusTokens.WeightSemibold,
                     color = FocusTokens.TextPrimary,
                 )
+                // While the breathing guide is active the round label is removed
+                // from the ring centre (TimerRing); it moves to this break title
+                // row as a right-aligned muted meta line.
+                Text(
+                    text = copy.roundLabel(state.frame.roundIndex, settings.roundsBeforeLong),
+                    fontSize = FocusTokens.MetaSize,
+                    color = FocusTokens.TextMuted,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.End,
+                )
             }
             FocusSegmented(
                 options = BreathMode.entries,
@@ -1052,10 +1088,17 @@ private fun BottomControlBar(
     val status = state.frame.status
     val kind = state.frame.kind
     val hapticsOn = state.settings.hapticsEnabled
+    // The secondary rail exists only when a real action is available: an
+    // active focus block can be ended (via the confirm card) and a break can
+    // be skipped. READY focus has no end action, so the blue Start CTA takes
+    // the whole row instead of rendering a permanently disabled ghost「结束」.
+    val showSecondary = (kind == SessionKind.FOCUS && status != PomodoroStatus.READY) ||
+        (kind != null && kind != SessionKind.FOCUS)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
+        // The primary / destructive-rail gap follows the >= 24 dp rule.
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.DestructiveGap),
     ) {
         FocusPrimaryButton(
             text = when (status) {
@@ -1064,42 +1107,35 @@ private fun BottomControlBar(
                 PomodoroStatus.PAUSED -> copy.resumeButton
             },
             onClick = { primaryAction(controller, state, haptics) },
-            modifier = Modifier.weight(2f),
+            modifier = Modifier.weight(if (showSecondary) 2f else 1f),
         )
-        when {
-            kind == SessionKind.FOCUS && status != PomodoroStatus.READY -> {
-                FocusSecondaryButton(
-                    text = copy.endButton,
-                    onClick = {
-                        haptics.select(hapticsOn)
-                        controller.requestEndConfirm()
-                    },
-                    containerColor = FocusTokens.DangerSoft,
-                    contentColor = FocusTokens.DangerInk,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        if (showSecondary) {
+            when {
+                kind == SessionKind.FOCUS -> {
+                    FocusSecondaryButton(
+                        text = copy.endButton,
+                        onClick = {
+                            haptics.select(hapticsOn)
+                            controller.requestEndConfirm()
+                        },
+                        containerColor = FocusTokens.DangerSoft,
+                        contentColor = FocusTokens.DangerInk,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
 
-            kind != null && kind != SessionKind.FOCUS -> {
-                FocusSecondaryButton(
-                    text = copy.skipBreakButton,
-                    onClick = {
-                        haptics.select(hapticsOn)
-                        controller.skipBreak()
-                    },
-                    containerColor = FocusTokens.DangerSoft,
-                    contentColor = FocusTokens.DangerInk,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            else -> {
-                FocusSecondaryButton(
-                    text = copy.endButton,
-                    onClick = { },
-                    enabled = false,
-                    modifier = Modifier.weight(1f),
-                )
+                else -> {
+                    FocusSecondaryButton(
+                        text = copy.skipBreakButton,
+                        onClick = {
+                            haptics.select(hapticsOn)
+                            controller.skipBreak()
+                        },
+                        containerColor = FocusTokens.DangerSoft,
+                        contentColor = FocusTokens.DangerInk,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -1244,7 +1280,10 @@ private fun OverlayScrim(onDismiss: () -> Unit, content: @Composable () -> Unit)
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0x403A3226))
-            .clickable(onClick = onDismiss),
+            // The scrim is a dismiss surface; expose the button role so the
+            // spatial / accessibility lint CE-010 is satisfied (the card body
+            // consumes its own taps and never reaches this clickable).
+            .clickable(role = Role.Button, onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         content()

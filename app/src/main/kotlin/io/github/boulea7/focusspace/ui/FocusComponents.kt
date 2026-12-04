@@ -398,8 +398,14 @@ fun ScrollBottomFade(
             .fillMaxWidth()
             .height(heightDp)
             .background(
+                // Three-stop warm-surface fade: transparent at the content edge,
+                // a half-strength surface mid-band, full SolidSurface at the
+                // pinned bottom. The stronger 40 dp W1 usage keeps scrolled
+                // glyphs out of the fade band (glass P1-2).
                 Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, FocusTokens.SolidSurface),
+                    0f to Color.Transparent,
+                    0.55f to FocusTokens.SolidSurface.copy(alpha = 0.55f),
+                    1f to FocusTokens.SolidSurface,
                 ),
             ),
     )

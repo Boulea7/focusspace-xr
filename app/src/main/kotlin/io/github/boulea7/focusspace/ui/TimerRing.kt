@@ -53,7 +53,6 @@ fun TimerRing(
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val compactBreath = breath != null && maxHeight < COMPACT_RING_MAX_HEIGHT_DP.dp
         val numberSize = if (compactBreath) COMPACT_NUMBER_SIZE_SP.sp else FocusTokens.HeroNumberSize
-        val phaseSize = if (compactBreath) FocusTokens.TitleSmSize else FocusTokens.TitleSize
         val statusSize = if (compactBreath) FocusTokens.MetaSize else FocusTokens.BodySize
         val textGap = if (compactBreath) 4.dp else 6.dp
 
@@ -102,7 +101,7 @@ fun TimerRing(
                 val breathRadius = radius * 0.60f * (0.94f + (motionScale - 0.88f) * 0.9f)
                 val breathStroke = 9.dp.toPx()
                 drawCircle(
-                    color = FocusTokens.Accent.copy(alpha = (0.28f + 0.5f * glowAlpha).coerceIn(0f, 1f)),
+                    color = FocusTokens.Accent.copy(alpha = (0.22f + 0.33f * glowAlpha).coerceIn(0f, 1f)),
                     radius = breathRadius,
                     center = center,
                     style = Stroke(width = breathStroke, cap = StrokeCap.Round),
@@ -134,10 +133,10 @@ fun TimerRing(
                     else -> copy.phaseHold
                 }
                 Text(
-                    text = "$phaseText  ${breath.phaseCountdownSeconds}",
-                    fontSize = phaseSize,
-                    fontWeight = FocusTokens.WeightSemibold,
-                    color = FocusTokens.AccentPressed,
+                    text = "$phaseText · ${breath.phaseCountdownSeconds}",
+                    fontSize = FocusTokens.MetaSize,
+                    fontWeight = FocusTokens.WeightMedium,
+                    color = FocusTokens.TextSecondary,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -155,13 +154,18 @@ fun TimerRing(
                 color = if (frame.status == PomodoroStatus.PAUSED) FocusTokens.TextMuted else FocusTokens.AccentPressed,
                 textAlign = TextAlign.Center,
             )
-            Text(
-                text = copy.roundLabel(frame.roundIndex, state.settings.roundsBeforeLong),
-                fontSize = FocusTokens.MetaSize,
-                fontWeight = FocusTokens.WeightMedium,
-                color = FocusTokens.TextSecondary,
-                textAlign = TextAlign.Center,
-            )
+            // While the breathing guide is active the round label is moved out
+            // of the ring centre to the break title row in FocusDesk; in the
+            // ordinary focus / paused states it remains the fourth ring line.
+            if (breath == null) {
+                Text(
+                    text = copy.roundLabel(frame.roundIndex, state.settings.roundsBeforeLong),
+                    fontSize = FocusTokens.MetaSize,
+                    fontWeight = FocusTokens.WeightMedium,
+                    color = FocusTokens.TextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

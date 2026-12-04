@@ -123,7 +123,7 @@ JVM 真实 Compose 帧经 `tools/make_poster.py --detail-set` 合成（木鱼特
 ## 构建与测试
 
 ```sh
-# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（22 个测试类、136 个用例，
+# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（24 个测试类、145 个用例，
 # XML 汇总 0 failures / 0 errors / 0 skipped；含 45 模拟分钟固定种子 soak 仿真、
 # 统计快照缓存、音频资源生命周期、落盘并发/恢复、呼吸时序、
 # i18n 中英字段 parity、Manifest 零权限门禁、音频再生成字节比对、
@@ -253,7 +253,7 @@ app/src/main/kotlin/io/github/boulea7/focusspace/
   platform/    FocusApplication、LaunchActivity（OnBackInvoked）
   spatial/     PICO 触觉 / 空间音频适配
   i18n/        中英双语 FocusStrings 表
-app/src/test/  JVM 单元测试（22 个测试类 / 136 个用例，全绿；含 soak 仿真）
+app/src/test/  JVM 单元测试（24 个测试类 / 145 个用例，全绿；含 soak 仿真）
 tools/         vibelab_check、make_icon、make_poster、make_woodfish_source、
                gen_audio、gen_woodfish、rename_package 与规则 JSON
 store/         提交物料（图标 / 海报 / 详情图 / 源图）

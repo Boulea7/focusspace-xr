@@ -331,8 +331,9 @@ class StoreScreenScreenshotTest {
             expectedHeightPx = MAIN_HEIGHT_PX,
         ) {
             // The break TimerSection card is nearly the whole 480 dp viewport
-            // tall (ring + switch + mode segmented), so use a tight inset that
-            // keeps the card's top rim and the segmented row both in frame.
+            // tall (ring + switch + mode segmented); the 12 dp inset keeps the
+            // card's top rim and the segmented row in frame while the stronger
+            // 40 dp bottom fade only covers empty surface below the card.
             DeskCaptureHost(
                 controller,
                 anchorSection = DeskScrollAnchor.TIMER_CARD,
@@ -710,11 +711,13 @@ class StoreScreenScreenshotTest {
         // rendered PNGs: the running timer card is ~326dp tall and the fish
         // hero shows count + 340dp fish + hint, so a 12/8dp inset keeps the
         // full card rim and the bottom hint in the 480dp viewport; the break
-        // card is nearly viewport-tall, hence a tight 4dp inset; the controls
-        // frame aligns the timbre row at 12dp.
+        // card is nearly viewport-tall but the W1 bottom fade is now a 40dp
+        // three-stop band, so the break anchor uses a 12dp inset that lands the
+        // fade over blank surface instead of the residual phase/round glyph
+        // (glass P1-2); the controls frame aligns the timbre row at 12dp.
         const val TIMER_ANCHOR_INSET_DP = 12
         const val FISH_HERO_ANCHOR_INSET_DP = 8
-        const val BREAK_ANCHOR_INSET_DP = 4
+        const val BREAK_ANCHOR_INSET_DP = 12
         const val CONTROLS_ANCHOR_INSET_DP = 12
 
         // Standalone fish-strike close-up host: horizontal padding around the

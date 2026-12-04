@@ -45,7 +45,7 @@ data class FocusStrings(
     val minutesValue: (Int) -> String,
     val nextSessionHint: String,
     /** Compact wide-layout locked-config row while a session is active. */
-    val configLockedSummary: (String, Int) -> String,
+    val configLockedSummary: (Int, Int, Int) -> String,
     val configLockedHint: String,
     /** Compact one-row today progress (completed focus rounds + focused minutes). */
     val todayFocusSummary: (Int, Int) -> String,
@@ -248,8 +248,10 @@ object FocusStringsBank {
         customShortLabel = "短休时长（1–30 分钟）",
         minutesValue = { n -> "$n 分钟" },
         nextSessionHint = "计时进行中不可改，新配置下次专注生效",
-        configLockedSummary = { preset, rounds -> "番茄配置 · $preset · $rounds 轮" },
-        configLockedHint = "进行中锁定",
+        configLockedSummary = { focusMin, shortMin, rounds ->
+            "番茄配置 · $focusMin/$shortMin 分钟 · 每 $rounds 块长休"
+        },
+        configLockedHint = "进行中锁定 · 下次开始可改",
         todayFocusSummary = { rounds, minutes -> "今日 已完成 $rounds 轮 · 专注 $minutes 分钟" },
         validationFocusRange = "自定义专注时长须在 1–120 分钟之间",
         validationShortRange = "自定义短休时长须在 1–30 分钟之间",
@@ -454,8 +456,10 @@ object FocusStringsBank {
         customShortLabel = "Short break length (1–30 min)",
         minutesValue = { n -> "$n min" },
         nextSessionHint = "Locked while a session runs; new config applies next focus",
-        configLockedSummary = { preset, rounds -> "Pomodoro setup · $preset · $rounds rounds" },
-        configLockedHint = "Locked while active",
+        configLockedSummary = { focusMin, shortMin, rounds ->
+            "Pomodoro · $focusMin/$shortMin min · long break every $rounds blocks"
+        },
+        configLockedHint = "Locked · editable next session",
         todayFocusSummary = { rounds, minutes -> "Today $rounds rounds completed · $minutes min focused" },
         validationFocusRange = "Custom focus length must be between 1 and 120 minutes",
         validationShortRange = "Custom short break must be between 1 and 30 minutes",
