@@ -508,7 +508,7 @@ object FocusStringsBank {
         configLockedSummary = { focusMin, shortMin, rounds ->
             "Pomodoro · $focusMin/$shortMin min · long break every $rounds blocks"
         },
-        configLockedHint = "Locked · editable next session",
+        configLockedHint = "Locked now",
         todayFocusSummary = { rounds, minutes -> "Today $rounds rounds completed · $minutes min focused" },
         validationFocusRange = "Custom focus length must be between 1 and 120 minutes",
         validationShortRange = "Custom short break must be between 1 and 30 minutes",

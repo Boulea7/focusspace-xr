@@ -77,7 +77,7 @@ class CopyContractTest {
             en.configLockedSummary(25, 5, 4),
         )
         assertEquals("进行中锁定 · 下次开始可改", zh.configLockedHint)
-        assertEquals("Locked · editable next session", en.configLockedHint)
+        assertEquals("Locked now", en.configLockedHint)
     }
 
     @Test
