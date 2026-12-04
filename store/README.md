@@ -5,14 +5,16 @@ This folder holds the PICO Vibe Lab and PICO Space Program marketing assets for
 `../tools/make_icon.py` from the project's original warm-wood wooden-fish source
 (`source/icon-source-1024.png`, drawn by `../tools/make_woodfish_source.py`): one
 brand-blue liquid-glass card with the woodfish auto-fitted inside (>= 15% padding
-per side, enforced by `make_icon.py --check`). The wide poster, `detail-1.jpg`
-and the square poster are composited by `../tools/make_poster.py`; the committed
-versions use the real JVM-rendered woodfish hero frame
-(`screens/real-desk-fish-strike-zh.png`) via `--screenshot`, with the script's
-built-in FocusSpace UI mock still available when run without `--screenshot`.
-For the final Space Program submission the detail set should still be extended
-with real PICO Space Pro 2560×1440 headset captures (`detail-2.jpg` …
-`detail-7.jpg`); the checker only validates dimensions and size.
+per side, enforced by `make_icon.py --check`). The wide poster and the square
+poster are composited by `../tools/make_poster.py --screenshot` from the real
+JVM-rendered dual-column overview frame (`screens/real-desk-overview-zh.png`),
+with the script's built-in FocusSpace UI mock still available when run without
+`--screenshot`. The seven `detail-1.jpg` … `detail-7.jpg` images are produced by
+`../tools/make_poster.py --detail-set` from the real JVM frames listed in the
+manifest below (detail-1 uses the standalone woodfish close-up
+`real-desk-fish-strike-zh.png`). Replacing any of them with real PICO Space Pro
+2560×1440 headset captures remains an optional enhancement; the checker only
+validates exact dimensions and the 5 MiB ceiling.
 
 ## Specs (from `../docs/VIBELAB_RULES.md`, evidence 2026-12-04)
 
@@ -89,13 +91,35 @@ it is no longer byte-identical to `store/source/icon-source-1024.png`.
   --caption "电子木鱼 · 注视捏合即敲击" \
   --caption-en "Original warm-wood fish, pomodoro, soundscapes and stats"
 
-# With a real screenshot (any size; it is cover-fitted into the glass frame).
-# The committed poster/detail/square set is regenerated from the real JVM-rendered
-# woodfish hero frame (the square poster always embeds store/icon-1024.jpg):
+# With a real screenshot (any size; it is aspect-matched into the glass frame
+# without cropping interface edges). The committed wide poster and square
+# poster are regenerated from the dual-column overview frame (the square
+# poster always embeds store/icon-1024.jpg):
 .venv/bin/python -I tools/make_poster.py \
-  --screenshot store/screens/real-desk-fish-strike-zh.png \
+  --screenshot store/screens/real-desk-overview-zh.png \
   --title "专注舱" --title-en "FocusSpace"
+
+# Seven-image store detail matrix (store/detail-1.jpg .. detail-7.jpg), each
+# exactly 2560x1440 JPEG <= 5 MiB, driven by DETAIL_SET_MANIFEST in
+# tools/make_poster.py. Portrait stats sources use a taller central frame area
+# so the KPIs and chart stay readable. Every output is re-opened and
+# dimension/byte verified; the manifest is locked by
+# tools/test_detail_manifest.py (run via `python3 -I -m unittest discover -s tools`):
+.venv/bin/python -I tools/make_poster.py --detail-set
 ```
+
+The `--detail-set` narrative order (also the `app.detail_images` order in
+`../vibelab.yaml`):
+
+| Output | Source frame | Chinese caption | English caption |
+| --- | --- | --- | --- |
+| `detail-1.jpg` | `real-desk-fish-strike-zh.png` | 电子木鱼 · 注视捏合即敲击 | Original warm-wood woodfish |
+| `detail-2.jpg` | `real-desk-overview-zh.png` | 首屏双栏 · 计时环与木鱼同框 | Dual-console first screen: ring and woodfish |
+| `detail-3.jpg` | `real-desk-running-zh.png` | 25/5 专注进行中 · 连击 x5 | 25/5 focus running, combo x5 |
+| `detail-4.jpg` | `real-stats-top-zh.png` (portrait area) | W2 统计 · 四大数字与近 7 日图 | Stats window: KPIs and 7-day chart |
+| `detail-5.jpg` | `real-stats-week-zh.png` (portrait area) | 月历打卡 · 最近记录 | Month calendar and recent sessions |
+| `detail-6.jpg` | `real-break-breath-zh.png` | 休息呼吸引导 · 方块 4-4-4-4 | Break breathing guide |
+| `detail-7.jpg` | `real-soundscape-mix-zh.png` | 五轨声景混音 · 独立开关与音量 | Five-channel soundscape mixer |
 
 The screenshot frame uses only a white reflective rim plus a thin brand-blue
 inner edge (no black / dark-grey solid stroke, including the frame inner edge),
@@ -109,9 +133,10 @@ re-encoded below the 5 MiB limit and checked for exact pixel dimensions.
 `store/screens/real-*.png` are **real renders of the app's own Compose UI** on
 the JVM, produced by Roborazzi 1.49.0 + `roborazzi-compose` 1.49.0 on
 Robolectric 4.18.1 (NATIVE Skia graphics) with `androidx.test:core` 1.6.1.
-The screenshot tests (ten cases: nine in `StoreScreenScreenshotTest` plus the
-standalone `WoodfishSoundToggleScreenshotTest`) are `testImplementation` only
-and never reach the APK.
+The screenshot tests (eleven cases: ten in `StoreScreenScreenshotTest`
+including `realStatsTopChinese`, plus the standalone
+`WoodfishSoundToggleScreenshotTest`) are `testImplementation` only and never
+reach the APK.
 
 The Spatial SDK window hosts and CompositionLocals (`DefaultWindowContainer` /
 `WindowContainer`, the native `Subwindow` and `Augment`,
@@ -140,7 +165,7 @@ IHDR chunk (not `BitmapFactory`, which trips Robolectric's FileDescriptor
 interceptor on JDK 21) and asserted against the qualifier-derived pixel size.
 
 ```sh
-# Render all store-screen tests (ten cases) straight into store/screens/.
+# Render all store-screen tests (eleven cases) straight into store/screens/.
 # The first dependency resolution may need the network once; afterwards the
 # artifacts are cached and --offline works.
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
@@ -176,7 +201,8 @@ around the card, so the card itself keeps its exact in-desk width
 | `screens/real-desk-fish-controls-zh.png` | 2240×1440 | W1 wide RIGHT column; `FISH_CONTROLS` anchor on the timbre row, 12 dp inset | The WoodfishPad controls reached by scrolling the right column: three timbres「清亮 / 低沉 / 引磬轻叮」(Clear selected) and the `A−` / `100%` / `A+` scale row with its themed slider; the SoundscapePanel card follows below in the same column; the hero fish / hint / sound switch are above the anchored row |
 | `screens/real-break-breath-zh.png` | 2240×1440 | W1 wide LEFT column break phase; `TIMER_CARD` anchor with a tight 4 dp inset; compact 240 dp ring with TimerRing's compact breath typography | Real completed 25 min focus -> auto 5 min break; BOX `4-4-4-4` guide on, parked 2.8 s into inhale:「吸气 2」, break countdown `04:58`,「短休」, inner breath ring, guide switch and mode segmented control「4-7-8 / 方块 4-4-4-4 / 共振 5.5 次/分」all in frame with「跳过休息」; the right column shows the break fixture's zero-tap woodfish card |
 | `screens/real-soundscape-mix-zh.png` | 2192×1320 | SoundscapePanel at its real 1048 dp card width | Five-channel mix: 雨 40% and 林鸟 50% enabled with blue progress fills / switches / glyphs / percent; 风 / 白噪 / 棕噪 off at 50% with legible warm-grey disabled rails and thumbs (themed `FocusSlider` colors) |
-| `screens/real-stats-week-zh.png` | 1440×1640 | W2 720×820 dp; `frameCalendar` anchor | 28-day sample library through the real stats pipeline: tiles `128` 今日专注分钟 / `6` 今日番茄 / `28` 连续打卡天 / `36` 今日木鱼击; near-7-day chart `25 / 50 / 1 / 40 / 75 / 30 / 128` with today's solid bar; December 2026 month grid scrolled so all six weeks (including the accented today cell `28` and the 29–31 / next-month cells), the legend and the first recent records are fully inside the viewport |
+| `screens/real-stats-top-zh.png` | 1440×1640 | W2 720×820 dp; `frameCalendar=false`, `LazyListState` initial 0 | Scroll=0 top frame: Header + four StatTiles `128` 今日专注（分钟, blue）/ `6` 今日番茄（green）/ `28` 连续打卡（天, wood）/ `36` 今日木鱼（击, wood）and the complete WeekBarChart seven bars `25 / 50 / 1 / 40 / 75 / 30 / 128` with today's `128` solid focus-blue bar tallest and the 1-minute Thursday stub; the calendar card only begins to appear at the bottom |
+| `screens/real-stats-week-zh.png` | 1440×1640 | W2 720×820 dp; `frameCalendar` anchor | Calendar anchor frame: Header + the complete 2026-12 six-week month grid (today cell `28` accented blue with check, `29–31` grey, next-month `1–10` faint), the color/check legend line and the first recent records (`今天 15 分钟·长休`, `今天 19 分钟·专注`, tagged 自然完成). The four StatTiles and the WeekBarChart are scrolled above the viewport by the anchor — earlier docs that claimed this frame contained the KPIs and chart were wrong and are corrected here |
 
 The W1 middle area is a `BoxWithConstraints`: glass-inner content width
 `>= 900 dp` selects the two independent scroll columns (left: recovery banner /
@@ -229,11 +255,16 @@ a headset-free store update.
 
 ## Before submission
 
-1. Replace `detail-1.jpg` (and add `detail-2.jpg` … `detail-7.jpg` as needed)
-   with real headset screenshots at 2560×1440; the narrative order recommended by
-   the rules doc is hook frame → core flow → Space Pro capabilities →
-   multi-window → art → share card.
-2. Re-run both scripts after changing the brand accent or name.
+1. `detail-1.jpg` … `detail-7.jpg` are already the seven real JVM Compose
+   frames from `tools/make_poster.py --detail-set` (all exact 2560×1440 and
+   ≤ 5 MiB, validated by `tools/vibelab_check.py`). Optionally replace any of
+   them with real PICO Space Pro headset screenshots at 2560×1440; the
+   narrative order follows the manifest above (hook art → first screen →
+   running flow → W2 KPIs/chart → calendar → breathing → soundscape).
+2. Re-run `make_poster.py` (`--screenshot` for the poster/square,
+   `--detail-set` for the seven details) after changing the brand accent, name
+   or the recorded frames; re-run `tools/test_detail_manifest.py` via the
+   `tools` unittest discovery after editing the manifest.
 3. Run `python3 -I tools/vibelab_check.py` from the repo root to validate the
    manifest, assets and project static rules. After a build it auto-detects the
    APK and also runs the `zipalign -P 16` / ELF 16 KB alignment checks (or pass

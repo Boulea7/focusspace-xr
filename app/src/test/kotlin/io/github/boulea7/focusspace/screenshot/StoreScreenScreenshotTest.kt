@@ -96,12 +96,19 @@ import java.io.FileInputStream
  *                                exact in-desk card width (1048dp) with the
  *                                rain + birds mix narrative and themed blue /
  *                                warm-grey sliders
- *   real-stats-week-zh.png       W2 independent 720x820dp statistics window
- *                                with a 28-day sample library: 128 min / 6
- *                                tomatoes / 28-day streak / 36 fish taps, the
- *                                near-7-day chart and the December calendar
- *                                scrolled (anchor) so all six weeks, the today
- *                                cell and the legend are fully inside the frame
+ *   real-stats-top-zh.png        W2 independent 720x820dp statistics window
+ *                                at scroll=0 (frameCalendar=false): Header +
+ *                                the four StatTiles (128 今日专注分钟 / 6 今日
+ *                               番茄 / 28 连续打卡天 / 36 今日木鱼击) and the
+ *                                full WeekBarChart seven bars
+ *                                (25 / 50 / 1 / 40 / 75 / 30 / 128, today's
+ *                                128 bar tallest) with no anchor scrolling
+ *   real-stats-week-zh.png       W2 same window with the December calendar
+ *                                anchored (frameCalendar=true): Header + the
+ *                                complete 2026-12 six-week month grid (today
+ *                                cell 28 accented) + legend + first recent
+ *                                records; the four StatTiles and the week
+ *                                chart are scrolled above the viewport
  *
  * The W1 middle area is a BoxWithConstraints: content width >= 900dp selects
  * the two independent scroll columns (left: banner / timer / config / coach;
@@ -297,6 +304,17 @@ class StoreScreenScreenshotTest {
             expectedWidthPx = STATS_WIDTH_PX,
             expectedHeightPx = STATS_HEIGHT_PX,
         ) { StatsCaptureHost(controller, frameCalendar = true) }
+    }
+
+    @Test
+    @Config(qualifiers = STATS_QUALIFIERS, application = Application::class)
+    fun realStatsTopChinese() {
+        val controller = StoreScreenFixtures.statsController()
+        captureStorePng(
+            fileName = "real-stats-top-zh.png",
+            expectedWidthPx = STATS_WIDTH_PX,
+            expectedHeightPx = STATS_HEIGHT_PX,
+        ) { StatsCaptureHost(controller, frameCalendar = false) }
     }
 
     private fun captureStorePng(

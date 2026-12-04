@@ -35,12 +35,12 @@
 
 ## 截图
 
-`store/screens/` 内 10 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
+`store/screens/` 内 11 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
 （Roborazzi 1.49.0 + Robolectric 4.18.1 NATIVE Skia，由 `:app:recordStoreScreens`
 生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 首屏
 双栏同框与 880×600 窄栏回退、运行中英、木鱼特写 / 音效开关 / 音色缩放控件、休息
-呼吸、五轨混音与 W2 统计周历。它们是 Compose JVM 渲染帧，**不是 PICO Space Pro
-头显真机截图**。
+呼吸、五轨混音与 W2 统计顶部 KPI/7 日图及 12 月历锚点帧。它们是 Compose JVM
+渲染帧，**不是 PICO Space Pro 头显真机截图**。
 
 | W1 首屏双栏 · 生产默认 1120×720（2240×1440） | W1 窄断点回退 · 880×600（1760×1200） |
 | --- | --- |
@@ -67,25 +67,28 @@
 | ![休息呼吸方块模式相位环](store/screens/real-break-breath-zh.png) | ![五轨可混音声景面板](store/screens/real-soundscape-mix-zh.png) |
 | [`real-break-breath-zh.png`](store/screens/real-break-breath-zh.png)：完成 25 分钟专注后的 5 分钟短休、方块 4-4-4-4 相位环（吸气 2 / 04:58）与引导开关、4-7-8 / 方块 / 共振分段 | [`real-soundscape-mix-zh.png`](store/screens/real-soundscape-mix-zh.png)：雨 40%、林鸟 50% 开启，五轨独立开关与音量 |
 
-| W2 专注统计 · 周历（1440×1640） |
-| --- |
-| ![W2 统计窗口四大数字与月历](store/screens/real-stats-week-zh.png) |
-| [`real-stats-week-zh.png`](store/screens/real-stats-week-zh.png)：今日分钟 / 番茄 / 连续天数 / 木鱼数、近 7 天柱状图与 2026 年 12 月完整月历 |
+| W2 统计顶部 · 四大数字与近 7 日图（1440×1640） | W2 统计 · 12 月历打卡（1440×1640） |
+| --- | --- |
+| ![W2 统计窗口顶部四大数字与七柱图](store/screens/real-stats-top-zh.png) | ![W2 统计窗口 2026 年 12 月历锚点帧](store/screens/real-stats-week-zh.png) |
+| [`real-stats-top-zh.png`](store/screens/real-stats-top-zh.png)：scroll=0 首帧——今日 **128 分钟 / 6 番茄 / 28 天连续 / 36 木鱼** 四瓦片与近 7 日柱状图 `25/50/1/40/75/30/128`（今日柱最高） | [`real-stats-week-zh.png`](store/screens/real-stats-week-zh.png)：月历锚点帧——Header + 完整 2026 年 12 六行月历（今日 28 高亮）+ 图例 + 最近记录；四瓦片与周柱被锚点滚动移出视口 |
 
 头显真机截图（建议 2560×1440）、<3 分钟真实实录与 30 分钟 soak 报告仍按
 [`docs/SPEC.md`](docs/SPEC.md) §11.4 由使用者本人在 Space Pro 上执行；仓库目前
 没有 `docs/screenshots/` 目录，也没有任何真机验收记录，本节不代表真机验收结论。
 
-已生成的商店物料（标题「专注舱」；宽海报、`detail-1.jpg` 与方海报已用首屏
-双栏真实帧 `real-desk-overview-zh.png` 经 `tools/make_poster.py --screenshot`
-合成；木鱼特写 `real-desk-fish-strike-zh.png` 保留为木鱼叙事源）：
+已生成的商店物料（标题「专注舱」；宽海报与方海报用首屏双栏真实帧
+`real-desk-overview-zh.png` 经 `tools/make_poster.py --screenshot` 合成）：
 
 | 宽海报 2560×1440 | 电子木鱼详情图 2560×1440 |
 | --- | --- |
 | ![FocusSpace 宽海报](store/poster-2560x1440.jpg) | ![电子木鱼详情图](store/detail-1.jpg) |
 
-方海报（1024×1024）与图标见 [`store/`](store/README.md)；`detail-2..7` 的补齐
-与真机截图替换计划见 [`store/README.md`](store/README.md)。
+`store/detail-1.jpg` … `store/detail-7.jpg` 七张 2560×1440 详情图已全部由
+JVM 真实 Compose 帧经 `tools/make_poster.py --detail-set` 合成（木鱼特写 →
+首屏双栏 → 运行连击 → W2 顶部 KPI/7 日图 → 月历 → 呼吸引导 → 五轨声景），
+`vibelab.yaml` 的 `detail_images` 已列满 7 项；方海报（1024×1024）、图标与
+逐帧叙事表见 [`store/README.md`](store/README.md)。头显 2560×1440 真机帧仍是
+可选增强，不影响当前 JVM 真实帧物料的完整性。
 
 ## 环境前置
 
@@ -103,7 +106,7 @@
 ## 构建与测试
 
 ```sh
-# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（14 个测试类、111 个用例，
+# 本地（JDK21）：Debug APK + 全部 JVM 单元测试（15 个测试类、116 个用例，
 # XML 汇总 0 failures / 0 errors / 0 skipped；含落盘并发/恢复、呼吸时序、
 # i18n 中英字段 parity、Manifest 零权限门禁、音频再生成字节比对与
 # Roborazzi Compose 商店渲染测试）
@@ -226,7 +229,7 @@ app/src/main/kotlin/io/github/boulea7/focusspace/
   platform/    FocusApplication、LaunchActivity（OnBackInvoked）
   spatial/     PICO 触觉 / 空间音频适配
   i18n/        中英双语 FocusStrings 表
-app/src/test/  JVM 单元测试（14 个测试类 / 111 个用例，全绿）
+app/src/test/  JVM 单元测试（15 个测试类 / 116 个用例，全绿）
 tools/         vibelab_check、make_icon、make_poster、make_woodfish_source、
                gen_audio、gen_woodfish、rename_package 与规则 JSON
 store/         提交物料（图标 / 海报 / 详情图 / 源图）

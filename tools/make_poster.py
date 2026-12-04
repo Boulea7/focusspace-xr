@@ -48,6 +48,69 @@ W, H = 2560, 1440
 SQUARE = 1024
 MAX_JPG_BYTES = 5 * 1024 * 1024
 
+# Default detail frame area (wide 16:9-ish captures): title block above, the
+# glass frame occupies (80,290)-(2480,1360) and aspect_fit never crops edges.
+DETAIL_FRAME_AREA: tuple[int, int, int, int] = (80, 290, 2480, 1360)
+# Portrait W2 stats capture is 1440x1640 (~0.878 ratio); a tall central area
+# keeps the four KPI tiles and the 7-day chart large enough to read.
+PORTRAIT_DETAIL_FRAME_AREA: tuple[int, int, int, int] = (760, 280, 1800, 1380)
+
+# Ordered seven-image store detail matrix (Vibe Lab allows 1-7 images, each
+# exactly 2560x1440 JPG <= 5 MiB). Each entry is
+#   (source PNG under store/screens/, Chinese caption, English caption, output JPG)
+# The narrative runs hook art -> dual-column first screen -> live running state
+# -> W2 KPIs/chart -> calendar -> breathing -> soundscape mixer.
+DETAIL_SET_MANIFEST: list[tuple[str, str, str, str]] = [
+    (
+        "real-desk-fish-strike-zh.png",
+        "电子木鱼 · 注视捏合即敲击",
+        "Original warm-wood woodfish",
+        "detail-1.jpg",
+    ),
+    (
+        "real-desk-overview-zh.png",
+        "首屏双栏 · 计时环与木鱼同框",
+        "Dual-console first screen: ring and woodfish",
+        "detail-2.jpg",
+    ),
+    (
+        "real-desk-running-zh.png",
+        "25/5 专注进行中 · 连击 x5",
+        "25/5 focus running, combo x5",
+        "detail-3.jpg",
+    ),
+    (
+        "real-stats-top-zh.png",
+        "W2 统计 · 四大数字与近 7 日图",
+        "Stats window: KPIs and 7-day chart",
+        "detail-4.jpg",
+    ),
+    (
+        "real-stats-week-zh.png",
+        "月历打卡 · 最近记录",
+        "Month calendar and recent sessions",
+        "detail-5.jpg",
+    ),
+    (
+        "real-break-breath-zh.png",
+        "休息呼吸引导 · 方块 4-4-4-4",
+        "Break breathing guide",
+        "detail-6.jpg",
+    ),
+    (
+        "real-soundscape-mix-zh.png",
+        "五轨声景混音 · 独立开关与音量",
+        "Five-channel soundscape mixer",
+        "detail-7.jpg",
+    ),
+]
+
+# Documented fallback for the dual-column overview source if a checkout has
+# not re-rendered the new frame yet.
+DETAIL_SOURCE_FALLBACK: dict[str, str] = {
+    "real-desk-overview-zh.png": "real-desk-running-zh.png",
+}
+
 # FocusSpace tokens (warm ink / focus blue / warm wood / semantic).
 INK = (35, 32, 26)          # TextPrimary #23201A
 INK_SECONDARY = (76, 70, 60)  # TextSecondary #4C463C
@@ -662,7 +725,8 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
 
 
 def make_detail(screenshot: Image.Image | None, font_path: Path | None,
-                caption_zh: str, caption_en: str) -> Image.Image:
+                caption_zh: str, caption_en: str,
+                frame_area: tuple[int, int, int, int] | None = None) -> Image.Image:
     canvas = gradient_bg((W, H), (255, 255, 255), (228, 238, 255)).convert("RGBA")
     add_glows(canvas)
     d = ImageDraw.Draw(canvas)
@@ -673,18 +737,68 @@ def make_detail(screenshot: Image.Image | None, font_path: Path | None,
 
     # Aspect-match the frame to the capture: the 16:9 headset screen goes into
     # the wide detail area at full ratio instead of being cover-cropped, which
-    # would cut the app title bar and the bottom action buttons.
-    frame_area = (80, 290, 2480, 1360)
+    # would cut the app title bar and the bottom action buttons. Portrait stats
+    # captures pass the taller PORTRAIT_DETAIL_FRAME_AREA so their KPIs stay legible.
+    area = frame_area or DETAIL_FRAME_AREA
     frame_box = (
-        aspect_fit_box(frame_area, screenshot.size)
+        aspect_fit_box(area, screenshot.size)
         if screenshot is not None
-        else frame_area
+        else area
     )
     shot = screenshot if screenshot is not None else render_focusspace_mock(
-        frame_area[2] - frame_area[0], frame_area[3] - frame_area[1], font_path
+        area[2] - area[0], area[3] - area[1], font_path
     )
     rounded_frame(canvas, shot, frame_box, radius=40)
     return canvas.convert("RGB")
+
+
+def run_detail_set(root: Path, out_dir: Path, font_path: Path | None) -> int:
+    """Render the ordered DETAIL_SET_MANIFEST into detail-1.jpg .. detail-7.jpg.
+
+    Every output is re-opened and checked for the exact 2560x1440 size and the
+    5 MiB JPEG ceiling; returns 1 if any item is missing or fails verification.
+    """
+    screens_dir = root / "store" / "screens"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    all_ok = True
+    for src_name, caption_zh, caption_en, out_name in DETAIL_SET_MANIFEST:
+        src_path = screens_dir / src_name
+        used_name = src_name
+        if not src_path.exists():
+            fallback = DETAIL_SOURCE_FALLBACK.get(src_name)
+            if fallback and (screens_dir / fallback).exists():
+                src_path = screens_dir / fallback
+                used_name = fallback
+                print(f"[..] {src_name} missing; falling back to {fallback}")
+            else:
+                print(f"[FAIL] {out_name}: source screenshot not found: {src_path}", file=sys.stderr)
+                all_ok = False
+                continue
+        try:
+            shot = Image.open(src_path)
+            portrait = shot.size[1] > shot.size[0]
+            frame_area = PORTRAIT_DETAIL_FRAME_AREA if portrait else DETAIL_FRAME_AREA
+            detail = make_detail(shot, font_path, caption_zh, caption_en, frame_area=frame_area)
+            out_path = out_dir / out_name
+            nbytes = save_jpg_limited(detail, out_path, MAX_JPG_BYTES)
+            with Image.open(out_path) as check:
+                size_ok = check.size == (W, H)
+            bytes_ok = out_path.stat().st_size <= MAX_JPG_BYTES
+            ok = size_ok and bytes_ok
+            all_ok = all_ok and ok
+            print(
+                f"[{'ok' if ok else 'FAIL'}] store/{out_name} <- screens/{used_name} "
+                f"({shot.size[0]}x{shot.size[1]}{', portrait area' if portrait else ''}) "
+                f"{W}x{H} JPEG {nbytes // 1024} KiB; caption={caption_zh}"
+            )
+        except Exception as exc:  # noqa: BLE001 - report and continue the matrix
+            all_ok = False
+            print(f"[FAIL] store/{out_name}: {type(exc).__name__}: {exc}", file=sys.stderr)
+    if not all_ok:
+        print("ERROR: detail-set verification failed.", file=sys.stderr)
+        return 1
+    print("Detail set complete: 7 real-frame detail images at 2560x1440 (<= 5 MiB each).")
+    return 0
 
 
 def make_square_poster(icon: Image.Image | None, font_path: Path | None,
@@ -741,12 +855,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--caption", default="电子木鱼 · 注视捏合即敲击")
     parser.add_argument("--caption-en", default="Original warm-wood fish, pomodoro, soundscapes and stats")
+    parser.add_argument(
+        "--detail-set",
+        action="store_true",
+        help="Render the seven-image DETAIL_SET_MANIFEST (store/detail-1.jpg .. detail-7.jpg) from store/screens real frames and exit.",
+    )
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
     out_dir = (args.out_dir or (root / "store")).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     font_path = args.font.resolve() if args.font else None
+
+    if args.detail_set:
+        return run_detail_set(root, out_dir, font_path)
 
     screenshot = None
     if args.screenshot is not None:
