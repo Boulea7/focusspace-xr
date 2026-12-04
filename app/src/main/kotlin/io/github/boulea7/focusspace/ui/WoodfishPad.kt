@@ -83,15 +83,24 @@ fun WoodfishPad(
     haptics: FocusHaptics,
     modifier: Modifier = Modifier,
     // Base diameter of the hero fish before the persisted 0.8-1.4 scale and
-    // the 240..460 dp coerce. The single-column desk uses the 340 dp default;
-    // the W1 wide right column passes 240 dp plus a tighter [verticalSpacing]
-    // so the count row, full fish, gaze hint and the 木鱼音效 switch all fit
-    // above the pinned CTA at scroll=0 in the 1120x720 production window.
+    // the 216..460 dp coerce. The single-column desk uses the 340 dp default;
+    // the W1 wide right column passes a compact 216..240 dp base plus a tighter
+    // [verticalSpacing] and hides the tuning rows ([showTuningControls]=false)
+    // so the count row, full fish, gaze hint and the 木鱼音效 switch - the
+    // whole card including its bottom corners - sit above the 24 dp bottom fade
+    // at scroll=0 in the 1120x720 production window.
     fishBaseSize: Dp = 340.dp,
     // Vertical rhythm between the card's sections. The standalone / narrow
-    // hosts keep the 16 dp token; the wide in-desk hero passes 12 dp to reclaim
-    // the few dozen pixels needed by the sound-toggle row.
+    // hosts keep the 16 dp token; the wide in-desk hero passes 10 dp (with the
+    // tuning rows hidden) so the compact card's bottom corners clear the fade.
     verticalSpacing: Dp = FocusTokens.Space4,
+    // When false the timbre FocusSegmented row and the A− / percentage / A+ /
+    // slider scale row are omitted. Both controls are duplicated in the Settings
+    // subwindow (timbre section + fish-size slider), so the wide W1 first-screen
+    // hero can keep only count / fish / hint / sound switch and fit the whole
+    // card above the bottom fade at scroll=0. The narrow column and the
+    // standalone screenshot hosts keep the default true.
+    showTuningControls: Boolean = true,
     // Test-only framing anchor attached to the timbre segmented row so the
     // store controls frame can scroll the 音色 / 缩放 controls into view.
     controlsAnchorModifier: Modifier = Modifier,
@@ -182,7 +191,10 @@ fun WoodfishPad(
             contentAlignment = Alignment.Center,
         ) {
             val baseSize = fishBaseSize
-            val fishSize = (baseSize * settings.fishScale.toFloat()).coerceIn(240.dp, 460.dp)
+            // The wide first-screen hero passes 216..240 dp; the standalone /
+            // narrow hosts pass 340 dp. The floor stays at 216 dp (store framing
+            // redline) while the persisted 0.8–1.4 scale is applied on top.
+            val fishSize = (baseSize * settings.fishScale.toFloat()).coerceIn(216.dp, 460.dp)
 
             Box(
                 modifier = Modifier
@@ -263,63 +275,69 @@ fun WoodfishPad(
             )
         }
 
-        // Three timbres.
-        FocusSegmented(
-            options = WoodfishTimbre.entries,
-            selected = settings.woodfishTimbre,
-            onSelect = { timbre ->
-                haptics.select(settings.hapticsEnabled)
-                controller.setTimbre(timbre)
-            },
-            modifier = controlsAnchorModifier,
-            label = { timbre ->
-                when (timbre) {
-                    WoodfishTimbre.CLEAR -> copy.timbreClear
-                    WoodfishTimbre.DEEP -> copy.timbreDeep
-                    WoodfishTimbre.BELL -> copy.timbreBell
-                }
-            },
-        )
+        // Timbre and scale tuning are hidden in the compact wide first-screen
+        // hero: the same timbre segmented control and fish-scale slider live in
+        // SettingsSubwindow (timbre / fish-size sections), and the narrow +
+        // standalone hosts still render these rows with showTuningControls=true.
+        if (showTuningControls) {
+            // Three timbres.
+            FocusSegmented(
+                options = WoodfishTimbre.entries,
+                selected = settings.woodfishTimbre,
+                onSelect = { timbre ->
+                    haptics.select(settings.hapticsEnabled)
+                    controller.setTimbre(timbre)
+                },
+                modifier = controlsAnchorModifier,
+                label = { timbre ->
+                    when (timbre) {
+                        WoodfishTimbre.CLEAR -> copy.timbreClear
+                        WoodfishTimbre.DEEP -> copy.timbreDeep
+                        WoodfishTimbre.BELL -> copy.timbreBell
+                    }
+                },
+            )
 
-        // Scale equivalent path: A− / percentage / A+ / slider / [ ].
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
-        ) {
-            FocusSquareButton(
-                label = copy.fishScaleMinusDesc,
-                onClick = {
-                    haptics.select(settings.hapticsEnabled)
-                    controller.adjustFishScale(-0.05)
-                },
+            // Scale equivalent path: A− / percentage / A+ / slider / [ ].
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
             ) {
-                Text("A−", fontSize = FocusTokens.BodySize, fontWeight = FocusTokens.WeightBold, color = FocusTokens.TextPrimary)
+                FocusSquareButton(
+                    label = copy.fishScaleMinusDesc,
+                    onClick = {
+                        haptics.select(settings.hapticsEnabled)
+                        controller.adjustFishScale(-0.05)
+                    },
+                ) {
+                    Text("A−", fontSize = FocusTokens.BodySize, fontWeight = FocusTokens.WeightBold, color = FocusTokens.TextPrimary)
+                }
+                Text(
+                    text = "${(settings.fishScale * 100).roundToInt()}%",
+                    fontSize = FocusTokens.MetaSize,
+                    fontWeight = FocusTokens.WeightSemibold,
+                    color = FocusTokens.TextSecondary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                FocusSquareButton(
+                    label = copy.fishScalePlusDesc,
+                    onClick = {
+                        haptics.select(settings.hapticsEnabled)
+                        controller.adjustFishScale(0.05)
+                    },
+                ) {
+                    Text("A+", fontSize = FocusTokens.BodySize, fontWeight = FocusTokens.WeightBold, color = FocusTokens.TextPrimary)
+                }
+                FocusSlider(
+                    value = settings.fishScale.toFloat(),
+                    range = FocusRules.FISH_SCALE_MIN.toFloat()..FocusRules.FISH_SCALE_MAX.toFloat(),
+                    onValueChange = { controller.setFishScale(it.toDouble()) },
+                    keyStep = 0.05f,
+                    keyStepLarge = 0.10f,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Text(
-                text = "${(settings.fishScale * 100).roundToInt()}%",
-                fontSize = FocusTokens.MetaSize,
-                fontWeight = FocusTokens.WeightSemibold,
-                color = FocusTokens.TextSecondary,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            FocusSquareButton(
-                label = copy.fishScalePlusDesc,
-                onClick = {
-                    haptics.select(settings.hapticsEnabled)
-                    controller.adjustFishScale(0.05)
-                },
-            ) {
-                Text("A+", fontSize = FocusTokens.BodySize, fontWeight = FocusTokens.WeightBold, color = FocusTokens.TextPrimary)
-            }
-            FocusSlider(
-                value = settings.fishScale.toFloat(),
-                range = FocusRules.FISH_SCALE_MIN.toFloat()..FocusRules.FISH_SCALE_MAX.toFloat(),
-                onValueChange = { controller.setFishScale(it.toDouble()) },
-                keyStep = 0.05f,
-                keyStepLarge = 0.10f,
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 }

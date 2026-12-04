@@ -309,6 +309,25 @@ private const val WIDE_LAYOUT_MIN_CONTENT_DP = 900
 private const val SCROLL_FADE_HEIGHT_DP = 24
 
 /**
+ * Wide right-column hero fish base in dp. The tuning rows are hidden in the
+ * wide hero (they live in Settings), so the card only carries count / fish /
+ * hint / sound switch; 216 dp is the store-framing floor and keeps the whole
+ * card bottom (both rounded corners) above the 24 dp fade at 1120x720
+ * scroll=0 with clearance.
+ */
+private const val WIDE_FISH_BASE_DP = 216
+
+/** Tighter internal rhythm for the compact wide fish card. */
+private const val WIDE_FISH_VERTICAL_SPACING_DP = 10
+
+/**
+ * Extra space after the wide WoodfishPad card (outside its surface) so the
+ * following Soundscape card starts below the visible scroll viewport at
+ * scroll=0; the outer column's own [FocusTokens.SectionGap] is added on top.
+ */
+private const val WIDE_FISH_CARD_BOTTOM_GAP_DP = 20
+
+/**
  * Measured anchor / viewport coordinates for one scroll column. The screenshot
  * framing attaches [anchorModifier] to the section card (or its controls row)
  * and [viewportModifier] to the scrolling column; [DeskAnchorAlignment] then
@@ -494,6 +513,10 @@ internal fun FocusDeskContent(
                                 ConfigPanel(copy = copy, state = state, controller = controller, haptics = haptics)
                             } else {
                                 LockedConfigSummary(copy = copy, state = state)
+                                // One-row today progress from the same stats
+                                // snapshot the W2 KPI tiles read (todayMinutes /
+                                // todayTomatoes); no new state or persistence.
+                                TodayFocusSummary(copy = copy, state = state)
                             }
 
                             if (state.coachVisible) {
@@ -504,11 +527,16 @@ internal fun FocusDeskContent(
                     }
 
                     // Right console column: the woodfish hero at a compact
-                    // 240 dp base with 12 dp section rhythm so the count row,
-                    // combo badge, full fish, gaze hint and the「木鱼音效」
-                    // switch share the first viewport with the timer ring in
-                    // the left column; the timbres, scale row and the five-track
-                    // mixer scroll inside it behind the bottom fade.
+                    // 216 dp base with 10 dp section rhythm and WITHOUT the
+                    // timbre / scale tuning rows (those exact controls live in
+                    // SettingsSubwindow), so the complete WoodfishPad card -
+                    // count row, combo badge, full fish, gaze hint and the
+                    //「木鱼音效」switch including the card's bottom rounded
+                    // corners - sits above the 24 dp bottom fade at scroll=0
+                    // in the 1120x720 production window. The extra bottom gap
+                    // pushes the Soundscape card below the fold; the timbres,
+                    // scale row and the five-track mixer remain reachable via
+                    // Settings / scrolling in the narrow and standalone hosts.
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -534,13 +562,18 @@ internal fun FocusDeskContent(
                                 state = state,
                                 controller = controller,
                                 haptics = haptics,
-                                fishBaseSize = 240.dp,
-                                verticalSpacing = 12.dp,
-                                modifier = if (anchorSection == DeskScrollAnchor.FISH_CARD) {
-                                    rightFishAnchorHost.anchorModifier
-                                } else {
-                                    Modifier
-                                },
+                                fishBaseSize = WIDE_FISH_BASE_DP.dp,
+                                verticalSpacing = WIDE_FISH_VERTICAL_SPACING_DP.dp,
+                                showTuningControls = false,
+                                modifier = Modifier
+                                    .padding(bottom = WIDE_FISH_CARD_BOTTOM_GAP_DP.dp)
+                                    .then(
+                                        if (anchorSection == DeskScrollAnchor.FISH_CARD) {
+                                            rightFishAnchorHost.anchorModifier
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
                                 controlsAnchorModifier = if (anchorSection == DeskScrollAnchor.FISH_CONTROLS) {
                                     rightFishAnchorHost.anchorModifier
                                 } else {
@@ -872,6 +905,51 @@ private fun LockedConfigSummary(
                 .clip(RoundedCornerShape(FocusTokens.RadiusPill))
                 .background(FocusTokens.AccentSoft)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
+
+/**
+ * Compact one-row「今日」progress under [LockedConfigSummary] in the WIDE
+ * running / paused left column. It reads the same [io.github.boulea7.focusspace.core.FocusStatsSnapshot]
+ * numbers the W2 KPI StatTiles use (`todayTomatoes` completed focus rounds and
+ * `todayMinutes` counted focus minutes), so it adds no state, intent or
+ * persistence; the screenshot fixture therefore renders the seeded
+ * 6 rounds / 128 minutes. The row is sized like the locked summary and stays
+ * fully above the column's 24 dp bottom fade at 1120x720 scroll=0.
+ */
+@Composable
+private fun TodayFocusSummary(
+    copy: FocusStrings,
+    state: io.github.boulea7.focusspace.state.FocusUiState,
+    modifier: Modifier = Modifier,
+) {
+    val settings = state.settings
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .focusCardSurface(
+                shape = RoundedCornerShape(FocusTokens.RadiusPanel),
+                opaque = settings.reduceTransparency,
+            )
+            .padding(horizontal = FocusTokens.CardPadding, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+    ) {
+        Icon(
+            imageVector = PicoIcons.Outlined.Check,
+            contentDescription = null,
+            tint = FocusTokens.SuccessInk,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = copy.todayFocusSummary(state.stats.todayTomatoes, state.stats.todayMinutes),
+            fontSize = FocusTokens.MetaSize,
+            fontWeight = FocusTokens.WeightSemibold,
+            color = FocusTokens.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
     }
 }
