@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
+import com.pico.spatial.ui.design.LocalDisableAlpha
 import com.pico.spatial.ui.design.Slider
 import com.pico.spatial.ui.design.SliderColors
 import com.pico.spatial.ui.design.SliderDefaults
@@ -155,6 +157,28 @@ fun FocusDangerButton(
 }
 
 /**
+ * Branded colors for one segmented chip in its four interaction states.
+ *
+ * The PICO design [Button] paints the whole button (fill + label) with
+ * `LocalDisableAlpha` (default 0.3) when `enabled = false`; over the warm glass
+ * card that crushed the locked preset chips to near-invisible (the selected
+ * "25 / 5" chip became pale blue with washed-out white text). [FocusSegmented]
+ * therefore supplies `LocalDisableAlpha = 1f` and picks explicit locked colors
+ * that keep WCAG AA contrast: the selected locked chip uses brand-deep ink on
+ * the pale brand-soft fill (~6:1), and unselected locked chips use
+ * [FocusTokens.TextSecondary] instead of the 30%-alpha primary ink.
+ */
+private data class SegmentedChipColors(val container: Color, val content: Color)
+
+@Composable
+private fun segmentedChipColors(isSelected: Boolean, enabled: Boolean): SegmentedChipColors = when {
+    isSelected && enabled -> SegmentedChipColors(FocusTokens.Accent, FocusTokens.TextOnAccent)
+    isSelected -> SegmentedChipColors(FocusTokens.AccentSoft, FocusTokens.AccentPressed)
+    enabled -> SegmentedChipColors(FocusTokens.GlassInput, FocusTokens.TextPrimary)
+    else -> SegmentedChipColors(FocusTokens.GlassInput, FocusTokens.TextSecondary)
+}
+
+/**
  * Button-based segmented control (the PICO design `SegmentControls` low-level
  * DSL is avoided for stable compilation; each item is a PICO [Button] with the
  * system spatial hover / pinch chain). Every item has a >= 60 dp hit target and
@@ -169,40 +193,45 @@ fun <T> FocusSegmented(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space2),
-    ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            Button(
-                onClick = { onSelect(option) },
-                enabled = enabled,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = FocusTokens.HitMin)
-                    .focusHitTarget()
-                    .semantics {
-                        // Use the key explicitly: the composable's `selected` parameter
-                        // would otherwise shadow the SemanticsPropertyReceiver.selected.
-                        this[SemanticsProperties.Selected] = isSelected
-                    },
-                shape = RoundedCornerShape(FocusTokens.RadiusControl),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isSelected) FocusTokens.Accent else FocusTokens.GlassInput,
-                    contentColor = if (isSelected) FocusTokens.TextOnAccent else FocusTokens.TextPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-            ) {
-                Text(
-                    text = label(option),
-                    fontSize = FocusTokens.MetaSize,
-                    fontWeight = if (isSelected) FocusTokens.WeightSemibold else FocusTokens.WeightMedium,
-                    color = if (isSelected) FocusTokens.TextOnAccent else FocusTokens.TextPrimary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    // Neutralise the PICO Button's 0.3 disabled-layer alpha; locked chips get
+    // explicit AA-readable colors from [segmentedChipColors] instead.
+    CompositionLocalProvider(LocalDisableAlpha provides 1f) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space2),
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                val chipColors = segmentedChipColors(isSelected = isSelected, enabled = enabled)
+                Button(
+                    onClick = { onSelect(option) },
+                    enabled = enabled,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = FocusTokens.HitMin)
+                        .focusHitTarget()
+                        .semantics {
+                            // Use the key explicitly: the composable's `selected` parameter
+                            // would otherwise shadow the SemanticsPropertyReceiver.selected.
+                            this[SemanticsProperties.Selected] = isSelected
+                        },
+                    shape = RoundedCornerShape(FocusTokens.RadiusControl),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = chipColors.container,
+                        contentColor = chipColors.content,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = label(option),
+                        fontSize = FocusTokens.MetaSize,
+                        fontWeight = if (isSelected) FocusTokens.WeightSemibold else FocusTokens.WeightMedium,
+                        color = chipColors.content,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

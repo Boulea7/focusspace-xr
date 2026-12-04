@@ -133,8 +133,9 @@ re-encoded below the 5 MiB limit and checked for exact pixel dimensions.
 `store/screens/real-*.png` are **real renders of the app's own Compose UI** on
 the JVM, produced by Roborazzi 1.49.0 + `roborazzi-compose` 1.49.0 on
 Robolectric 4.18.1 (NATIVE Skia graphics) with `androidx.test:core` 1.6.1.
-The screenshot tests (eleven cases: ten in `StoreScreenScreenshotTest`
-including `realStatsTopChinese`, plus the standalone
+The screenshot tests (twelve cases: eleven in `StoreScreenScreenshotTest`
+including `realStatsTopChinese` and the locked-config contrast frame
+`realConfigLockedChinese`, plus the standalone
 `WoodfishSoundToggleScreenshotTest`) are `testImplementation` only and never
 reach the APK.
 
@@ -192,9 +193,10 @@ around the card, so the card itself keeps its exact in-desk width
 
 | File | PNG size | Frame | Screen / sample state |
 | --- | --- | --- | --- |
-| `screens/real-desk-overview-zh.png` | 2240×1440 | W1 1120×720 dp; **production default geometry**, no anchor, all columns scroll=0; wide dual column (glass-inner 1048 dp ≥ 900 dp breakpoint) | The roadshow first-screen same-frame evidence: LEFT column has the complete 240 dp timer card (blue arc, `20:48`,「专注中」「第 1 / 4 轮」, no crop) above「番茄配置」; RIGHT column has the 272 dp woodfish hero with「今日 36 击」+ enhanced「连击 x5」badge, the full original fish, the gaze hint and the「木鱼音效」ON switch; the pinned「暂停 / 结束」bar is fully visible; no overlap or overflow |
+| `screens/real-desk-overview-zh.png` | 2240×1440 | W1 1120×720 dp; **production default geometry**, no anchor, all columns scroll=0; wide dual column (glass-inner 1048 dp ≥ 900 dp breakpoint); running 25/5 fixture | The roadshow first-screen same-frame evidence after the W1 first-screen fix: LEFT column has the complete 240 dp timer card (blue arc, `20:48`,「专注中」「第 1 / 4 轮」, no crop) followed by the compact one-row locked config summary (blue lock mark,「番茄配置 · 25 / 5 · 4 轮」and the pale-blue「进行中锁定」pill; the full 番茄配置 card is replaced by this summary while a session is active, so nothing is sliced); RIGHT column has the compact 240 dp woodfish hero at 12 dp section rhythm with「今日 36 击」+ enhanced「连击 x5」badge, the full original fish, the gaze hint and the「木鱼音效」ON switch with comfortable clearance; each scroll column ends in a 24 dp transparent→panel-surface bottom fade (the next timbre row dissolves at the edge as a scroll cue); the pinned「暂停 / 结束」bar is fully visible; no overlap or overflow |
+| `screens/real-config-locked-zh.png` | 1120×920 | `w560dp-h460dp-xhdpi` host with 18 dp side padding → the real `ConfigPanel` card at the exact 524 dp wide left-column width; running 25/5 fixture (all chips disabled) | Locked-chip contrast evidence: the selected disabled「25 / 5」chip is deep brand-blue `#1F47D6` text on pale `#E8EEFF` fill (~6:1), and the unselected disabled「50 / 10」/「自定义」chips use `TextSecondary` `#4C463C` on the glass chip fill; the rounds segmented control (selected「4」) uses the same palette. `FocusSegmented` supplies `LocalDisableAlpha = 1f` so the PICO `Button`'s default 0.3 whole-button disabled alpha no longer crushes the labels |
 | `screens/real-desk-narrow-zh.png` | 1760×1200 | W1 minimum window 880×600 dp; glass-inner 808 dp < 900 dp -> original single scroll column; `TIMER_CARD` anchor, 12 dp inset | Locks the narrow fallback: one full-width column in the original section order (config -> coach -> timer -> fish -> soundscape -> hint); the large 286 dp anchored timer ring card (`20:48` /「专注中」/「第 1 / 4 轮」) is complete and the「暂停 / 结束」bar stays pinned |
-| `screens/real-desk-running-zh.png` | 2240×1440 | W1 1120×720 dp wide dual column; `TIMER_CARD` anchor in the LEFT column (240 dp ring), 12 dp inset | Chinese default; 25/5 focus block RUNNING at `20:48` with the blue progress arc,「专注中」「第 1 / 4 轮」; the right column carries「今日 36 击」+「连击 x5」and the 272 dp fish; the timer card is the first left-column child so the anchor lands at the column top (same composition as the overview) |
+| `screens/real-desk-running-zh.png` | 2240×1440 | W1 1120×720 dp wide dual column; `TIMER_CARD` anchor in the LEFT column (240 dp ring), 12 dp inset | Chinese default; 25/5 focus block RUNNING at `20:48` with the blue progress arc,「专注中」「第 1 / 4 轮」and the compact locked config summary below; the right column carries「今日 36 击」+「连击 x5」and the compact 240 dp fish with the「木鱼音效」row clear of the bottom fade; the timer card is the first left-column child so the anchor lands at the column top (same composition as the overview) |
 | `screens/real-desk-running-en.png` | 2240×1440 | same wide dual column, English locale | Complete English copy: `Focusing`, `Round 1 / 4`, `36 taps today`, `Combo x5`, `Woodfish sound`, `Pause / End`; the per-column layout keeps ZH/EN geometry identical despite different text metrics |
 | `screens/real-desk-fish-strike-zh.png` | 2240×1440 | WoodfishPad **standalone close-up** at the full W1 capture size (not the desk host); canonical 340 dp hero base, 40 dp horizontal host padding, centred on the pale backdrop | The woodfish close-up / detail-1 source: original warm-wood Canvas fish (grain arcs / mouth slit / contact shadow) as the visual centre with「今日 36 击」and the enhanced gold「连击 x5」badge, the gaze/tap hint, the「木鱼音效」ON switch, the three timbres「清亮 / 低沉 / 引磬轻叮」and the `A−` / `100%` / `A+` scale row. Settled idle frame — see animation note below |
 | `screens/real-desk-fish-sound-zh.png` | 1280×1560 | Standalone WoodfishPad card at `w640dp-h780dp-xhdpi`, 16 dp host padding | Evidence for the independent woodfish sound switch: the「木鱼音效」row with the PICO Switch in the ON state sits directly below the hint and above the timbre segmented row; same running fixture (今日 36 击 / 连击 x5) |
@@ -206,10 +208,18 @@ around the card, so the card itself keeps its exact in-desk width
 
 The W1 middle area is a `BoxWithConstraints`: glass-inner content width
 `>= 900 dp` selects the two independent scroll columns (left: recovery banner /
-timer / config / coach, with the timer ring at 240 dp and the timer before
-config; right: woodfish at 272 dp / soundscape / keyboard hint), and below the
-breakpoint it keeps the original single column with the original section order
-and the 286 dp ring. Framing for the scrolled frames is driven by layout anchors
+timer / the full config card when idle or the one-row `LockedConfigSummary`
+while a session is RUNNING or PAUSED / coach, with the timer ring at 240 dp
+and the timer before config; right: woodfish at a compact 240 dp base with
+12 dp section rhythm / soundscape / keyboard hint), and below the breakpoint it
+keeps the original single column with the original section order (full config
+first) and the 286 dp ring. Every scroll column is wrapped in a `Box` with a
+24 dp `ScrollBottomFade` (transparent → `FocusTokens.SolidSurface` vertical
+gradient, no touch interception) pinned to its bottom edge, so content that
+continues below the fold fades instead of hard-clipping against the CTA bar.
+The overview scroll=0 composition is tuned so the left timer card + compact
+summary and the right fish + hint +「木鱼音效」row all sit above the fade zone
+at the 1120×720 production default. Framing for the scrolled frames is driven by layout anchors
 rather than fixed pixel offsets: `StoreScreenScreenshotTest.kt` passes
 `DeskScrollAnchor` (`TIMER_CARD` / `FISH_CARD` / `FISH_CONTROLS`) with a
 per-frame `anchorTopInsetDp` to `FocusDeskContent`, which routes a

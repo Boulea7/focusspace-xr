@@ -713,9 +713,11 @@ def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
     )
     rounded_frame(canvas, shot, frame_box, radius=44)
 
-    # Small floating caption under the frame (width fitted to text).
+    # Small floating caption under the frame (width fitted to text). The frame
+    # embeds the W1 dual-column overview only (no W2 stats window), so the
+    # caption must describe W1's timer + woodfish same-frame composition.
     cap_font = load_font(34, 600, font_path)
-    cap_text = "W1 专注舱 · W2 统计窗"
+    cap_text = "W1 专注舱 · 计时与木鱼同屏"
     cap_w = int(text_width(d, cap_text, cap_font)) + 64
     cap_box = (1230, 1110, 1230 + cap_w, 1180)
     rounded_pill(d, cap_box, fill=INK + (235,), radius=35)

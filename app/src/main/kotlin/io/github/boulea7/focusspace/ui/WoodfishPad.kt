@@ -84,9 +84,14 @@ fun WoodfishPad(
     modifier: Modifier = Modifier,
     // Base diameter of the hero fish before the persisted 0.8-1.4 scale and
     // the 240..460 dp coerce. The single-column desk uses the 340 dp default;
-    // the W1 wide right column passes 272 dp so count / fish / hint share the
-    // first viewport with the timer ring in the left column.
+    // the W1 wide right column passes 240 dp plus a tighter [verticalSpacing]
+    // so the count row, full fish, gaze hint and the 木鱼音效 switch all fit
+    // above the pinned CTA at scroll=0 in the 1120x720 production window.
     fishBaseSize: Dp = 340.dp,
+    // Vertical rhythm between the card's sections. The standalone / narrow
+    // hosts keep the 16 dp token; the wide in-desk hero passes 12 dp to reclaim
+    // the few dozen pixels needed by the sound-toggle row.
+    verticalSpacing: Dp = FocusTokens.Space4,
     // Test-only framing anchor attached to the timbre segmented row so the
     // store controls frame can scroll the 音色 / 缩放 controls into view.
     controlsAnchorModifier: Modifier = Modifier,
@@ -142,7 +147,7 @@ fun WoodfishPad(
             .fillMaxWidth()
             .focusCardSurface(shape = RoundedCornerShape(FocusTokens.RadiusPanel), opaque = settings.reduceTransparency)
             .padding(FocusTokens.CardPadding),
-        verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
+        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Count + combo row.

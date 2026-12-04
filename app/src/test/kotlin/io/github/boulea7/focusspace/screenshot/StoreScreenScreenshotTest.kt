@@ -17,6 +17,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.boulea7.focusspace.core.AppLanguage
 import io.github.boulea7.focusspace.i18n.FocusStringsBank
 import io.github.boulea7.focusspace.state.FocusController
+import io.github.boulea7.focusspace.ui.ConfigPanel
 import io.github.boulea7.focusspace.ui.DeskScrollAnchor
 import io.github.boulea7.focusspace.ui.FocusDeskContent
 import io.github.boulea7.focusspace.ui.SoundscapePanel
@@ -42,13 +43,27 @@ import java.io.FileInputStream
  *                                PRODUCTION DEFAULT geometry (no anchor, every
  *                                scroll state at 0): the responsive wide dual
  *                                column (glass-inner width 1048dp >= 900dp
- *                                breakpoint) puts the complete 224dp timer ring
+ *                                breakpoint) puts the complete 240dp timer ring
  *                                card (20:48 / 专注中 / 第 1 / 4 轮, blue arc) in
- *                                the LEFT column and the 272dp woodfish hero
+ *                                the LEFT column followed by the compact
+ *                                one-row locked config summary (lock mark +
+ *                                「番茄配置 · 25 / 5 · 4 轮」 + 「进行中锁定」
+ *                                pill; the full ConfigPanel is swapped out while
+ *                                a session runs so the column ends inside the
+ *                                viewport), and the RIGHT column carries the
+ *                                240dp woodfish hero at 12dp section rhythm
  *                                (今日 36 击, 连击 x5, full original fish, gaze
- *                                hint, 木鱼音效 switch) in the RIGHT column, so
- *                                ring and fish are in the same first frame; the
- *                                pinned 暂停 / 结束 bar stays visible
+ *                                hint, 木鱼音效 switch); each scroll column has
+ *                                a 24dp bottom fade and the pinned 暂停 / 结束
+ *                                bar stays fully visible
+ *   real-config-locked-zh.png     560x460dp host with the ConfigPanel at the
+ *                                exact 524dp wide left-column card width; the
+ *                                running fixture locks every preset / round chip
+ *                                and this frame locks the AA-readable disabled
+ *                                palette (selected 25/5 = deep-blue ink on pale
+ *                                AccentSoft; 50/10 and 自定义 = TextSecondary)
+ *                                after FocusSegmented overrides the PICO Button
+ *                                0.3 disabled-layer alpha
  *   real-desk-narrow-zh.png       W1 minimum window 880x600dp (1760x1200 px):
  *                                glass-inner width 808dp < 900dp, so the original
  *                                single scroll column / section order is used;
@@ -111,9 +126,12 @@ import java.io.FileInputStream
  *                                chart are scrolled above the viewport
  *
  * The W1 middle area is a BoxWithConstraints: content width >= 900dp selects
- * the two independent scroll columns (left: banner / timer / config / coach;
- * right: woodfish / soundscape / keyboard hint), otherwise the original single
- * column. Scroll framing is driven by layout anchors
+ * the two independent scroll columns (left: banner / timer / full config when
+ * idle or the one-row locked summary while a session is active / coach; right:
+ * compact 240dp woodfish at 12dp rhythm / soundscape / keyboard hint), each
+ * with a 24dp bottom fade overlay; below the breakpoint it keeps the original
+ * single column (full config first) with the same fade. Scroll framing is driven
+ * by layout anchors
  * ([io.github.boulea7.focusspace.ui.DeskScrollAnchor] per column via
  * `DeskAnchorHost` / `DeskAnchorAlignment`, and
  * `StatsWindowContent(frameCalendar = true)`) measured after the first layout,
@@ -176,13 +194,34 @@ class StoreScreenScreenshotTest {
             expectedHeightPx = MAIN_HEIGHT_PX,
         ) {
             // Production-default geometry: no anchor, every column at scroll 0.
-            // The W1 wide dual column puts the 224 dp ring card in the left
-            // column and the 272 dp woodfish hero in the right column, so the
-            // ring and the fish share the first 1120x720 viewport.
+            // The W1 wide dual column puts the 240 dp ring card plus the compact
+            // locked config summary in the left column and the 240 dp woodfish
+            // hero (12 dp rhythm) in the right column, so ring / summary / fish /
+            // sound switch all share the first 1120x720 viewport.
             DeskCaptureHost(
                 controller,
                 anchorSection = null,
             )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = CONFIG_LOCKED_QUALIFIERS, application = Application::class)
+    fun realConfigLockedChinese() {
+        val controller = StoreScreenFixtures.runningDeskController(AppLanguage.ZH_CN)
+        captureStorePng(
+            fileName = "real-config-locked-zh.png",
+            expectedWidthPx = CONFIG_LOCKED_WIDTH_PX,
+            expectedHeightPx = CONFIG_LOCKED_HEIGHT_PX,
+        ) {
+            // The full ConfigPanel at the exact wide left-column card width
+            // (560 dp host minus 2*18 dp padding = 524 dp, matching the
+            // 1120x720 dual-column left column). The running fixture locks the
+            // preset / rounds chips; this frame locks the AA-readable disabled
+            // chip colors (selected 25/5 = deep-blue ink on pale blue;
+            // 50/10 and 自定义 = TextSecondary) after the PICO Button's 0.3
+            // disabled alpha is neutralised inside FocusSegmented.
+            ConfigLockedCaptureHost(controller)
         }
     }
 
@@ -412,6 +451,28 @@ class StoreScreenScreenshotTest {
     }
 
     /**
+     * Host for the locked [ConfigPanel] evidence frame: the card keeps its real
+     * wide left-column width (524 dp) inside a 560 dp host with 18 dp side
+     * padding, and the running fixture renders every preset / round chip in its
+     * disabled (locked) state with the AA-readable contrast palette.
+     */
+    @Composable
+    private fun ConfigLockedCaptureHost(controller: FocusController) {
+        val state by controller.state.collectAsState()
+        val copy = FocusStringsBank.forLocale(state.settings.locale)
+        Box(modifier = Modifier.fillMaxSize()) {
+            StoreBackdrop(modifier = Modifier.fillMaxSize())
+            ConfigPanel(
+                copy = copy,
+                state = state,
+                controller = controller,
+                haptics = StoreScreenFixtures.noopHaptics(),
+                modifier = Modifier.padding(horizontal = CONFIG_LOCKED_HOST_PADDING_DP.dp, vertical = 12.dp),
+            )
+        }
+    }
+
+    /**
      * Host for the standalone five-channel mixer. The card keeps its exact
      * in-desk width: W1 is 1120dp wide minus the 12dp outer padding on each
      * side and the 24dp window padding on each side -> 1048dp. The qualifier
@@ -460,6 +521,14 @@ class StoreScreenScreenshotTest {
         const val NARROW_QUALIFIERS = "w880dp-h600dp-xhdpi"
         const val NARROW_WIDTH_PX = 1760
         const val NARROW_HEIGHT_PX = 1200
+
+        // Locked ConfigPanel evidence host: 560 dp wide with 18 dp side padding
+        // -> the card is 524 dp, exactly the wide W1 left column width
+        // (1048 dp content split 1.05:1 minus the 24 dp column gap).
+        const val CONFIG_LOCKED_QUALIFIERS = "w560dp-h460dp-xhdpi"
+        const val CONFIG_LOCKED_WIDTH_PX = 1120
+        const val CONFIG_LOCKED_HEIGHT_PX = 920
+        const val CONFIG_LOCKED_HOST_PADDING_DP = 18
 
         const val STATS_QUALIFIERS = "w720dp-h820dp-xhdpi"
         const val STATS_WIDTH_PX = 1440
