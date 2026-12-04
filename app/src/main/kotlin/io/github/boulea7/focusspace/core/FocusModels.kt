@@ -33,6 +33,14 @@ enum class WoodfishTimbre(val id: String) {
 }
 
 /**
+ * Keyboard `T` timbre cycle (SPEC §5.5.4): CLEAR -> DEEP -> BELL -> CLEAR,
+ * following the segmented control's [WoodfishTimbre.entries] order. Pure so
+ * the cycle is locked by [io.github.boulea7.focusspace.core.WoodfishTimbreTest].
+ */
+internal fun nextTimbre(current: WoodfishTimbre): WoodfishTimbre =
+    WoodfishTimbre.entries[(WoodfishTimbre.entries.indexOf(current) + 1) % WoodfishTimbre.entries.size]
+
+/**
  * The five mixable soundscape channels (SPEC §5.6 / §7). [id] is both the
  * JSON `soundChannels` key and the SharedPreferences suffix
  * (`sound_<id>_enabled` / `sound_<id>_volume`). Rain is the only channel

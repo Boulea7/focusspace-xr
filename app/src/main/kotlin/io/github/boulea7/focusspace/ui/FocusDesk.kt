@@ -72,6 +72,7 @@ import io.github.boulea7.focusspace.breath.BreathMode
 import io.github.boulea7.focusspace.core.FocusPreset
 import io.github.boulea7.focusspace.core.PomodoroStatus
 import io.github.boulea7.focusspace.core.SessionKind
+import io.github.boulea7.focusspace.core.nextTimbre
 import io.github.boulea7.focusspace.i18n.FocusStrings
 import io.github.boulea7.focusspace.i18n.FocusStringsBank
 import io.github.boulea7.focusspace.state.FocusController
@@ -87,7 +88,8 @@ import io.github.boulea7.focusspace.tokens.focusHitTarget
  * woodfish / soundscape sections, and a pinned bottom CTA so the primary action
  * is always reachable at every allowed window size. Hosts the settings
  * Subwindow, the end-confirm and completion overlays, the Augment capsule and
- * the global keyboard map (K fish · S stats · G settings · [ ] scale · Esc back).
+ * the global keyboard map (K fish · T timbre · S stats · G settings ·
+ * [ ] scale · Esc back).
  */
 @Composable
 fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
@@ -153,6 +155,16 @@ fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_K -> {
                         controller.tapWoodfish()
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_T -> {
+                        // Cycle the three woodfish timbres (SPEC §5.5.4); the
+                        // controller previews one tap on switch. Dormant while a
+                        // modal layer owns the key chain, like the other shortcuts.
+                        if (!modalOpen) {
+                            controller.setTimbre(nextTimbre(state.settings.woodfishTimbre))
+                        }
                         true
                     }
 
@@ -312,11 +324,11 @@ private const val WIDE_LAYOUT_MIN_CONTENT_DP = 900
 private const val SCROLL_FADE_HEIGHT_DP = 40
 
 /**
- * Wide right-column hero fish base in dp. The tuning rows are hidden in the
- * wide hero (they live in Settings), so the card only carries count / fish /
- * hint / sound switch; 216 dp is the store-framing floor and keeps the whole
- * card bottom (both rounded corners) above the 24 dp fade at 1120x720
- * scroll=0 with clearance.
+ * Wide right-column hero fish base in dp. The compact timbre + scale rows are
+ * embedded in the same card with [WIDE_FISH_VERTICAL_SPACING_DP] rhythm and
+ * [WoodfishPad]'s compactTuning typography; 216 dp is the store-framing floor
+ * and keeps the fish dominant while the right column scrolls (its 40 dp bottom
+ * fade backs the fold instead of removing the rows).
  */
 private const val WIDE_FISH_BASE_DP = 216
 
@@ -533,16 +545,17 @@ internal fun FocusDeskContent(
                     }
 
                     // Right console column: the woodfish hero at a compact
-                    // 216 dp base with 10 dp section rhythm and WITHOUT the
-                    // timbre / scale tuning rows (those exact controls live in
-                    // SettingsSubwindow), so the complete WoodfishPad card -
-                    // count row, combo badge, full fish, gaze hint and the
-                    //「木鱼音效」switch including the card's bottom rounded
-                    // corners - sits above the 24 dp bottom fade at scroll=0
-                    // in the 1120x720 production window. The extra bottom gap
-                    // pushes the Soundscape card below the fold; the timbres,
-                    // scale row and the five-track mixer remain reachable via
-                    // Settings / scrolling in the narrow and standalone hosts.
+                    // 216 dp base with 10 dp section rhythm and the compact
+                    // three-timbre segmented row + A− / percent / A+ / slider
+                    // scale row restored inside the production wide card
+                    // (compactTuning: Caption percentage, tight rhythm), so
+                    // the store fish-controls frame and the head path render
+                    // the same controls. The card is taller than the scroll
+                    // viewport at scroll=0; the column scrolls and the 40 dp
+                    // bottom fade softens the fold instead of dropping the
+                    // rows. The extra bottom gap pushes the Soundscape card
+                    // below the fold; the same controls also remain in the
+                    // narrow / standalone hosts and in SettingsSubwindow.
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -570,14 +583,12 @@ internal fun FocusDeskContent(
                                 haptics = haptics,
                                 fishBaseSize = WIDE_FISH_BASE_DP.dp,
                                 verticalSpacing = WIDE_FISH_VERTICAL_SPACING_DP.dp,
-                                // Production (anchorSection == null) keeps the
-                                // compact hero without tuning rows. The
-                                // test-only FISH_CONTROLS framing must compose
-                                // the timbre / scale block so
-                                // controlsAnchorModifier has a positioned node
-                                // to anchor; otherwise the anchor is a no-op and
-                                // the frame silently captures scroll=0.
-                                showTuningControls = anchorSection == DeskScrollAnchor.FISH_CONTROLS,
+                                // The production wide hero and the test frames
+                                // all compose the compact tuning block now; the
+                                // FISH_CONTROLS anchor attaches to the timbre
+                                // row via controlsAnchorModifier below.
+                                showTuningControls = true,
+                                compactTuning = true,
                                 modifier = Modifier
                                     .padding(bottom = WIDE_FISH_CARD_BOTTOM_GAP_DP.dp)
                                     .then(

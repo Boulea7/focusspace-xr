@@ -52,11 +52,13 @@ import java.io.FileInputStream
  *                                pill; the full ConfigPanel is swapped out while
  *                                a session runs so the column ends inside the
  *                                viewport), and the RIGHT column carries the
- *                                240dp woodfish hero at 12dp section rhythm
+ *                                216dp woodfish hero at 10dp section rhythm
  *                                (今日 36 击, 连击 x5, full original fish, gaze
- *                                hint, 木鱼音效 switch); each scroll column has
- *                                a 24dp bottom fade and the pinned 暂停 / 结束
- *                                bar stays fully visible
+ *                                hint, 木鱼音效 switch, and the compact
+ *                                three-timbre + A−/percent/A+ scale rows); the
+ *                                right column scrolls with its strengthened
+ *                                40dp bottom fade backing the fold, and the
+ *                                pinned 暂停 / 结束 bar stays fully visible
  *   real-config-locked-zh.png     560x460dp host with the ConfigPanel at the
  *                                exact 524dp wide left-column card width; the
  *                                running fixture locks every preset / round chip
@@ -101,7 +103,14 @@ import java.io.FileInputStream
  *                                sound switch / hint / hero fish sit above the
  *                                anchored row and scroll with the column; the
  *                                controls get their own frame instead of
- *                                shrinking the hero fish)
+ *                                shrinking the hero fish). Since ITEM 1 the
+ *                                production wide hero itself composes the same
+ *                                compact tuning block
+ *                                (`WoodfishPad(showTuningControls = true,
+ *                                compactTuning = true)`), so this anchored
+ *                                frame and the head path render one identical
+ *                                control set; the frame is a real compact
+ *                                controls anchor, not an overview duplicate
  *   real-break-breath-zh.png     Break phase in the wide LEFT column: BOX
  *                                breathing guide mid-inhale (吸气 2, inner breath
  *                                ring) with the guide switch and mode segmented
@@ -146,10 +155,10 @@ import java.io.FileInputStream
  * The W1 middle area is a BoxWithConstraints: content width >= 900dp selects
  * the two independent scroll columns (left: banner / timer / full config when
  * idle or the one-row locked summary while a session is active / coach; right:
- * compact 240dp woodfish at 12dp rhythm / soundscape / keyboard hint), each
- * with a 24dp bottom fade overlay; below the breakpoint it keeps the original
- * single column (full config first) with the same fade. Scroll framing is driven
- * by layout anchors
+ * compact 216dp woodfish at 10dp rhythm with the compact timbre + scale rows /
+ * soundscape / keyboard hint), each with a 40dp bottom fade overlay; below the
+ * breakpoint it keeps the original single column (full config first) with the
+ * same fade. Scroll framing is driven by layout anchors
  * ([io.github.boulea7.focusspace.ui.DeskScrollAnchor] per column via
  * `DeskAnchorHost` / `DeskAnchorAlignment`, and
  * `StatsWindowContent(frameCalendar = true)`) measured after the first layout,

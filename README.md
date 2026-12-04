@@ -19,7 +19,8 @@
   分钟长休；每 4 个专注块一次长休（轮次可配 2/4/6）；计时在独立 200 ms 状态
   节拍上运行，暂停 / 后台 / 回前台不丢状态。
 - **电子木鱼（W1 主件）**：注视木鱼捏合或手柄扳机 / `K` 敲击；程序合成的三种
-  木鱼音色（清亮 / 低沉 / 引磬）、180 ms 回弹、暖金光环与粒子、短触觉、计数与
+  木鱼音色（清亮 / 低沉 / 引磬），`T` 键按 清亮→低沉→引磬 循环切换（切换时试敲
+  一声）、180 ms 回弹、暖金光环与粒子、短触觉、计数与
   2 秒连击；缩放 0.8–1.4（`[` / `]`、A−/A+、滑块、双指缩放）；木鱼音效可在
   木鱼卡片或设置中独立开关（默认开启、持久化，静音不影响计数 / 连击 / 触觉）。
 - **五轨声景混音**：雨、林鸟、风（CC0 OGG）与白噪、棕噪（固定种子脚本合成
@@ -52,7 +53,7 @@
 | W1 首屏双栏 · 生产默认 1120×720（2240×1440） | W1 窄断点回退 · 880×600（1760×1200） |
 | --- | --- |
 | ![W1 首屏双栏：计时环与木鱼同框](store/screens/real-desk-overview-zh.png) | ![W1 880×600 单栏回退](store/screens/real-desk-narrow-zh.png) |
-| [`real-desk-overview-zh.png`](store/screens/real-desk-overview-zh.png)：无锚点、scroll=0 的生产几何；玻璃内宽 1048dp ≥ 900dp 断点走双栏——左栏完整 240dp 计时环（20:48 / 专注中 / 第 1/4 轮 + 蓝色弧）与番茄配置，右栏 216dp 紧凑木鱼英雄（今日 36 击、连击 x5、完整木鱼、提示与「木鱼音效」开关，音色 / 缩放行收进设置），底部暂停 / 结束栏常驻 | [`real-desk-narrow-zh.png`](store/screens/real-desk-narrow-zh.png)：880×600 窗口下限（玻璃内宽 808dp < 900dp）保留原单栏顺序，TIMER_CARD 锚定 286dp 大环卡，锁定窄断点不回归 |
+| [`real-desk-overview-zh.png`](store/screens/real-desk-overview-zh.png)：无锚点、scroll=0 的生产几何；玻璃内宽 1048dp ≥ 900dp 断点走双栏——左栏完整 240dp 计时环（20:48 / 专注中 / 第 1/4 轮 + 蓝色弧）与番茄配置，右栏 216dp 紧凑木鱼英雄（今日 36 击、连击 x5、完整木鱼、提示与「木鱼音效」开关，以及紧凑单行三音色与 A−/百分比/A+/滑块缩放行；卡片超高部分由右栏滚动与 40dp 渐隐兜底，完整控件见下方 fish-controls 锚定帧），底部暂停 / 结束栏常驻 | [`real-desk-narrow-zh.png`](store/screens/real-desk-narrow-zh.png)：880×600 窗口下限（玻璃内宽 808dp < 900dp）保留原单栏顺序，TIMER_CARD 锚定 286dp 大环卡，锁定窄断点不回归 |
 
 | W1 运行中 · 中文（2240×1440） | W1 Running · English（2240×1440） |
 | --- | --- |
@@ -62,7 +63,7 @@
 | 木鱼特写（2240×1440） | 木鱼音色 / 缩放控件（2240×1440） |
 | --- | --- |
 | ![原创暖木电子木鱼特写](store/screens/real-desk-fish-strike-zh.png) | ![木鱼三种音色与缩放行](store/screens/real-desk-fish-controls-zh.png) |
-| [`real-desk-fish-strike-zh.png`](store/screens/real-desk-fish-strike-zh.png)：WoodfishPad 卡片 340dp 英雄特写，今日 36 击 + 增强连击 x5 徽章、注视提示、木鱼音效开关与三音色 / A− A+ 缩放行 | [`real-desk-fish-controls-zh.png`](store/screens/real-desk-fish-controls-zh.png)：宽右栏 FISH_CONTROLS 锚定，清亮 / 低沉 / 引磬轻叮与 A−/100%/A+ 缩放行，下方接五轨声景卡 |
+| [`real-desk-fish-strike-zh.png`](store/screens/real-desk-fish-strike-zh.png)：WoodfishPad 卡片 340dp 英雄特写，今日 36 击 + 增强连击 x5 徽章、注视提示、木鱼音效开关与三音色 / A− A+ 缩放行 | [`real-desk-fish-controls-zh.png`](store/screens/real-desk-fish-controls-zh.png)：宽右栏 FISH_CONTROLS 锚定的真实紧凑控件帧，清亮 / 低沉 / 引磬轻叮单行分段与 A−/100%/A+ 缩放行（百分比为紧凑字号），与生产默认宽栏木鱼卡内的控件块一致，下方接五轨声景卡 |
 
 | 木鱼音效开关证据（1280×1560） |
 | --- |

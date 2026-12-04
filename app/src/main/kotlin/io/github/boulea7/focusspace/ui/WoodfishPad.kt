@@ -84,23 +84,31 @@ fun WoodfishPad(
     modifier: Modifier = Modifier,
     // Base diameter of the hero fish before the persisted 0.8-1.4 scale and
     // the 216..460 dp coerce. The single-column desk uses the 340 dp default;
-    // the W1 wide right column passes a compact 216..240 dp base plus a tighter
-    // [verticalSpacing] and hides the tuning rows ([showTuningControls]=false)
-    // so the count row, full fish, gaze hint and the 木鱼音效 switch - the
-    // whole card including its bottom corners - sit above the 24 dp bottom fade
-    // at scroll=0 in the 1120x720 production window.
+    // the W1 wide right column passes a compact 216 dp base plus a tighter
+    // [verticalSpacing] and the compact tuning rows ([compactTuning]=true) so
+    // the count row, full fish, gaze hint, the 木鱼音效 switch, the three
+    // timbres and the A− / percent / A+ / slider row all stay in the card; the
+    // right column scrolls and its 40 dp bottom fade backs the fold instead of
+    // removing the rows.
     fishBaseSize: Dp = 340.dp,
     // Vertical rhythm between the card's sections. The standalone / narrow
-    // hosts keep the 16 dp token; the wide in-desk hero passes 10 dp (with the
-    // tuning rows hidden) so the compact card's bottom corners clear the fade.
+    // hosts keep the 16 dp token; the wide in-desk hero passes 10 dp so the
+    // compact card's rows keep a tight rhythm.
     verticalSpacing: Dp = FocusTokens.Space4,
     // When false the timbre FocusSegmented row and the A− / percentage / A+ /
-    // slider scale row are omitted. Both controls are duplicated in the Settings
-    // subwindow (timbre section + fish-size slider), so the wide W1 first-screen
-    // hero can keep only count / fish / hint / sound switch and fit the whole
-    // card above the bottom fade at scroll=0. The narrow column and the
-    // standalone screenshot hosts keep the default true.
+    // slider scale row are omitted. Both controls are also duplicated in the
+    // Settings subwindow (timbre section + fish-size slider). The wide W1
+    // first-screen hero passes true together with [compactTuning] so the
+    // production default wide card carries the same three-timbre + scale row
+    // as the head path (SPEC §5.5.4 / §5.5). The narrow column and the
+    // standalone screenshot hosts keep the default true / compactTuning=false
+    // layout unchanged.
     showTuningControls: Boolean = true,
+    // Compact tuning typography for the wide 216 dp hero: the scale percentage
+    // drops to CaptionSize; the timbre segmented row stays a single
+    // three-chip row and the row rhythm follows the caller's [verticalSpacing].
+    // The standalone close-up / sound-toggle / narrow hosts leave this false.
+    compactTuning: Boolean = false,
     // Test-only framing anchor attached to the timbre segmented row so the
     // store controls frame can scroll the 音色 / 缩放 controls into view.
     controlsAnchorModifier: Modifier = Modifier,
@@ -275,12 +283,15 @@ fun WoodfishPad(
             )
         }
 
-        // Timbre and scale tuning are hidden in the compact wide first-screen
-        // hero: the same timbre segmented control and fish-scale slider live in
-        // SettingsSubwindow (timbre / fish-size sections), and the narrow +
-        // standalone hosts still render these rows with showTuningControls=true.
+        // Timbre and scale tuning rows. The wide in-desk hero composes the same
+        // block in compact mode ([compactTuning]=true, Caption percentage,
+        // caller vertical rhythm); the standalone / narrow hosts render the
+        // full-size block with compactTuning=false. The same controls also live
+        // in SettingsSubwindow (timbre / fish-size sections).
         if (showTuningControls) {
-            // Three timbres.
+            // Three timbres. The segmented Row keeps all three chips on one
+            // line (weighted) in every host; controlsAnchorModifier re-mounts
+            // the FISH_CONTROLS scroll anchor on this exact row.
             FocusSegmented(
                 options = WoodfishTimbre.entries,
                 selected = settings.woodfishTimbre,
@@ -315,7 +326,10 @@ fun WoodfishPad(
                 }
                 Text(
                     text = "${(settings.fishScale * 100).roundToInt()}%",
-                    fontSize = FocusTokens.MetaSize,
+                    // Compact wide hero uses the 13 sp caption metric so the
+                    // A− / percent / A+ / slider row keeps one tight line at
+                    // the 216 dp card width; standalone / narrow keep MetaSize.
+                    fontSize = if (compactTuning) FocusTokens.CaptionSize else FocusTokens.MetaSize,
                     fontWeight = FocusTokens.WeightSemibold,
                     color = FocusTokens.TextSecondary,
                     modifier = Modifier.padding(horizontal = 4.dp),

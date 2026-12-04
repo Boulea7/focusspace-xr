@@ -106,13 +106,41 @@ class FocusDeskChromeGateTest {
     }
 
     @Test
-    fun fishControlsFramingComposesTuningRowsForAnchor() {
-        // Test-only FISH_CONTROLS framing must reveal the tuning block so the
-        // controlsAnchorModifier node exists; production anchorSection=null
-        // still yields showTuningControls=false.
+    fun wideFishHeroComposesCompactTuningRowsAndKeepsControlsAnchor() {
+        // Interaction 问题 3/4 + glass P2-15: the production wide right-column
+        // WoodfishPad must carry the three-timbre segmented row and the scale
+        // row in compact mode (the store fish-controls frame must match the
+        // head path), instead of hiding the whole tuning block unless the
+        // FISH_CONTROLS test anchor is requested.
+        val wideCall = functionBody(deskSource, "if (wide) {")
         assertTrue(
-            deskSource.contains("showTuningControls = anchorSection == DeskScrollAnchor.FISH_CONTROLS"),
+            "wide WoodfishPad call must always compose the tuning block",
+            wideCall.contains("showTuningControls = true"),
         )
+        assertTrue(
+            "wide WoodfishPad call must use compactTuning = true",
+            wideCall.contains("compactTuning = true"),
+        )
+        // The FISH_CONTROLS anchor still re-mounts on the timbre row.
+        assertTrue(
+            deskSource.contains(
+                "controlsAnchorModifier = if (anchorSection == DeskScrollAnchor.FISH_CONTROLS)",
+            ),
+        )
+        // WoodfishPad itself owns the compact typography switch.
+        val padSource = File(mainKotlinRoot, "io/github/boulea7/focusspace/ui/WoodfishPad.kt")
+            .readText(Charsets.UTF_8)
+        assertTrue(padSource.contains("compactTuning: Boolean = false"))
+        assertTrue(padSource.contains("fontSize = if (compactTuning) FocusTokens.CaptionSize else FocusTokens.MetaSize"))
+    }
+
+    @Test
+    fun rootKeyMapCyclesTimbreWithT() {
+        // ITEM 1: T cycles WoodfishTimbre via the tested nextTimbre pure function
+        // and stays dormant while a modal layer is open.
+        assertTrue(deskSource.contains("AndroidKeyEvent.KEYCODE_T"))
+        assertTrue(deskSource.contains("controller.setTimbre(nextTimbre(state.settings.woodfishTimbre))"))
+        assertTrue(deskSource.contains("if (!modalOpen)"))
     }
 
     private fun locateMainKotlinRoot(): File {

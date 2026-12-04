@@ -233,7 +233,7 @@ object FocusStringsBank {
         settingsButtonDesc = "设置",
         coachText = "注视按钮会高亮，捏合即可操作；敲一敲下面的木鱼试试。",
         coachDismiss = "知道了",
-        keyboardHint = "键盘：空格 开始/暂停 · K 敲木鱼 · [ ] 缩放 · S 统计 · G 设置 · Esc 返回",
+        keyboardHint = "键盘：空格 开始/暂停 · K 敲木鱼 · T 切音色 · [ ] 缩放 · S 统计 · G 设置 · Esc 返回",
 
         configTitle = "番茄配置",
         durationLabel = "时长预设",
@@ -441,7 +441,7 @@ object FocusStringsBank {
         settingsButtonDesc = "Settings",
         coachText = "Look at a control to highlight it, then pinch to activate. Try the wooden fish below.",
         coachDismiss = "Got it",
-        keyboardHint = "Keyboard: Space start/pause · K fish · [ ] scale · S stats · G settings · Esc back",
+        keyboardHint = "Keyboard: Space start/pause · K fish · T timbre · [ ] scale · S stats · G settings · Esc back",
 
         configTitle = "Pomodoro setup",
         durationLabel = "Duration preset",
