@@ -250,7 +250,7 @@ app/src/main/kotlin/io/github/boulea7/focusspace/
   platform/    FocusApplication、LaunchActivity（OnBackInvoked）
   spatial/     PICO 触觉 / 空间音频适配
   i18n/        中英双语 FocusStrings 表
-app/src/test/  JVM 单元测试（18 个测试类 / 125 个用例，全绿；含 soak 仿真）
+app/src/test/  JVM 单元测试（22 个测试类 / 136 个用例，全绿；含 soak 仿真）
 tools/         vibelab_check、make_icon、make_poster、make_woodfish_source、
                gen_audio、gen_woodfish、rename_package 与规则 JSON
 store/         提交物料（图标 / 海报 / 详情图 / 源图）

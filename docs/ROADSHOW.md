@@ -27,7 +27,7 @@
 | 1:35–1:55 | **现场演示③：五轨声景** | 在右栏声景卡打开「雨」「林鸟」，拖动雨音量到约 60%；快速连点一次开关 | 两条轨道开关变蓝、音量条即时变化；800 ms 淡入，雨声 / 鸟鸣可闻且可与木鱼叠加；五轨（雨 / 林鸟 / 风 / 白噪 / 棕噪）独立 | `ui/SoundscapePanel.kt`、`audio/SoundscapeMixer.kt`（5 个复用 MediaPlayer、800 ms 淡变、竞态代际保护）、`core/FocusModels.kt`（`SoundChannel`） |
 | 1:55–2:15 | **现场演示④：完成闭环与呼吸** | 保持操作到 1 分钟块自然结束（若已按 §2 预开呼吸默认，休息自动开始）；指呼吸环；点「跳过休息」 | 到点出现完成面板 + 轻铃 + 成功触觉；自动进入短休，呼吸环走方块 4-4-4-4（「吸气 2」相位），相位切换有轻铃；「跳过休息」后回到「准备开始」，轮次推进 | `core/PomodoroEngine.kt`（自然完成自动开休息、级联）、`breath/BreathTimeline.kt`、`state/FocusController.kt`（`handleEngineEvents`、`detectBreathPhaseCue`）、`ui/FocusDesk.kt`（`CompletionOverlay`、呼吸段）、帧 `store/screens/real-break-breath-zh.png` |
 | 2:15–2:40 | **空间特性：多窗口 / 双语 / 设置** | 点顶栏「统计」（或按 `S`）打开 W2；翻月一次；点「关闭窗口」（或 `Esc`）。点底部胶囊「EN」切英文，再点「中」切回。点齿轮（或 `G`）打开设置 Subwindow，展示音色 / 缩放 / 无障碍开关后 `Esc` 关闭 | W2 独立窗口出现：四大数字、近 7 日柱状图、可翻月历、最近 20 条；语言切换即时、全 UI 文案跟随（`Focusing / Round 1 / 4`）；设置面板含语言、大字号 / 降低透明度 / 减少动效、触觉 / 提示音、木鱼音色与缩放、呼吸模式、清空统计 | `Main.kt`（W1 `MainPlanarWindow` + W2 `focus_stats` `WindowContainer`）、`ui/StatsWindow.kt`、`ui/StatsCharts.kt`、`ui/SettingsSubwindow.kt`、`i18n/FocusStrings.kt`、`platform/LaunchActivity.kt`（OnBackInvoked） |
-| 2:40–2:52 | **开源与工程** | 切到仓库页 / 投屏 README：MIT 许可、零权限、离线、测试与物料管线 | 展示 `LICENSE`、`PRIVACY.md`、`ASSET_CREDITS.md`、`THIRD_PARTY_NOTICES.md`、`app/src/test/`（18 个测试类、125 个用例，含固定种子 45 模拟分钟 soak 仿真）、`tools/` 物料脚本；说明 JVM 真实渲染帧与原子落盘测试 | `README.md`、`LICENSE`、`PRIVACY.md`、`tools/vibelab_check.py`、`app/src/test/kotlin/`（核心状态机 / 持久化 / i18n / 权限门禁 / Compose 渲染 / soak） |
+| 2:40–2:52 | **开源与工程** | 切到仓库页 / 投屏 README：MIT 许可、零权限、离线、测试与物料管线 | 展示 `LICENSE`、`PRIVACY.md`、`ASSET_CREDITS.md`、`THIRD_PARTY_NOTICES.md`、`app/src/test/`（22 个测试类、136 个用例，含固定种子 45 模拟分钟 soak 仿真）、`tools/` 物料脚本；说明 JVM 真实渲染帧与原子落盘测试 | `README.md`、`LICENSE`、`PRIVACY.md`、`tools/vibelab_check.py`、`app/src/test/kotlin/`（核心状态机 / 持久化 / i18n / 权限门禁 / Compose 渲染 / soak） |
 | 2:52–3:00 | **收尾** | 回到 W1，一句收束：「专注舱把番茄钟、声景和木鱼做成一扇真正的空间窗口；完全离线、开源、可验证。」 | 画面停在 W1 双栏首屏；鞠躬 / 进入问答 | 海报 `store/poster-2560x1440.jpg`、详情图 `store/detail-1.jpg`…`detail-7.jpg` |
 
 > 时间弹性：若现场等待 1 分钟块完成有压力，可把演示④改为「结束」→ 确认卡「结束并记录」的提前结束闭环（见 §2 步骤 S7b），同样落账并在 W2 出现记录；自然完成 + 呼吸是最强闭环，建议彩排时计时。
@@ -121,7 +121,7 @@
 | **功能设计（25）** | 木鱼计数 + 2 秒连击 + 三音色 + 0.8–1.4 缩放 + 独立持久化静音 | `core/FishStats.kt`、`FocusController.kt`、`WoodfishPlayer.kt`、`FocusSettings.kt` | §2 S5/S6/S12 |
 | **功能设计（25）** | W2 统计：四大数字、近 7 日图、42 格月历翻页、最近 20 条、连续天数口径（≥60 秒） | `core/FocusStats.kt`、`ui/StatsCharts.kt`、`StatsWindow.kt`；`FocusStatsTest.kt` | §2 S10/S11 |
 | **功能设计（25）** | 持久化与恢复：原子 tmp→rename + `.bak` + 损坏隔离 + 高版本 schema 只读降级；设置 SharedPreferences + JSON 编解码 | `core/FocusLogStore.kt`、`FocusLogRepository.kt`、`FocusCodec.kt`、`FocusSettingsCodec.kt`、`data/FocusSettingsStore.kt`；`FocusLogStoreTest/FocusLogRepositoryTest/FocusCodecTest/FocusSettingsTest` | 杀进程保留（问答 Q2） |
-| **完成度（10）** | 自动化质量门：JVM 单元测试全绿（18 个测试类、125 个用例，含 `SoakSimulationTest` 45 模拟分钟确定性 soak、`StatsSnapshotCacheTest`、`SoundscapeMixerLifecycleTest`）、Manifest 零权限门禁、i18n parity、音频字节复现、Compose 商店渲染测试 | `app/src/test/`、`ManifestGateTest.kt`、`.github/workflows/ci.yml`、`docs/SOAK_CHECKLIST.md` | `./gradlew --offline testDebugUnitTest assembleDebug` |
+| **完成度（10）** | 自动化质量门：JVM 单元测试全绿（22 个测试类、136 个用例，含 `SoakSimulationTest` 45 模拟分钟确定性 soak、`StatsSnapshotCacheTest`、`SoundscapeMixerLifecycleTest`）、Manifest 零权限门禁、i18n parity、音频字节复现、Compose 商店渲染测试 | `app/src/test/`、`ManifestGateTest.kt`、`.github/workflows/ci.yml`、`docs/SOAK_CHECKLIST.md` | `./gradlew --offline testDebugUnitTest assembleDebug` |
 | **完成度（10）** | 上架物料与自检：图标 / 宽海报 / 方海报 / 7 张详情图尺寸体积合规；`vibelab.yaml` 清单；仓库校验器 FAIL 0 | `store/`、`vibelab.yaml`、`tools/vibelab_check.py`；最终校验 `python3 -I ~/Developer/Personal/vibelab-starter/tools/vibelab_check.py .` | 校验汇总 `PASS 27 · WARN 0 · FAIL 0`（基线） |
 | **完成度（10）** | 文档与合规齐全：README、PRIVACY、SPEC、规则证据、素材台账、第三方许可、MIT LICENSE、本路演包、30 分钟 soak 清单 | `README.md`、`PRIVACY.md`、`docs/SPEC.md`、`docs/VIBELAB_RULES.md`、`ASSET_CREDITS.md`、`THIRD_PARTY_NOTICES.md`、`docs/ROADSHOW.md`、`docs/SOAK_CHECKLIST.md` | 评委可直接查仓库；真机 soak 协议见 `docs/SOAK_CHECKLIST.md` §2（另见 `docs/SPEC.md` §11.4） |
 | **路演（10）** | 3 分钟可走完的真实闭环 + 逐步骤 runbook + 评分映射 + 诚实问答（本文件） | `docs/ROADSHOW.md` | 按 §1 分镜彩排 |
@@ -131,7 +131,7 @@
 ## 4. 八个高频评委问题与诚实回答
 
 **Q1：这个应用在真实 PICO 头显上跑过 30 分钟吗？崩溃率如何？**
-A：仓库的自动化证据是：18 个 JVM 测试类、125 个用例全绿，覆盖番茄状态机
+A：仓库的自动化证据是：22 个 JVM 测试类、136 个用例全绿，覆盖番茄状态机
 边界、落盘并发 / 恢复 / 高版本降级、呼吸时序、中英 parity、Manifest 零权限
 门禁、音频再生成字节比对、Roborazzi + Robolectric 的真实 Compose 渲染帧，
 以及一个固定种子（20261204）的纯 JVM soak 仿真：`SoakSimulationTest` 用假时钟
