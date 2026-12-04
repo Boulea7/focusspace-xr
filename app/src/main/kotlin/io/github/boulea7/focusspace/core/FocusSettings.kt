@@ -35,6 +35,8 @@ data class FocusSettings(
     val cueSoundEnabled: Boolean = true,
     val cueVolume: Double = FocusRules.CUE_VOLUME_DEFAULT,
     val woodfishTimbre: WoodfishTimbre = WoodfishTimbre.DEFAULT,
+    /** Independent mute switch for the woodfish tap / timbre-preview sound. */
+    val woodfishSoundEnabled: Boolean = true,
     val fishScale: Double = FocusRules.FISH_SCALE_DEFAULT,
     val breathEnabledDefault: Boolean = false,
     val breathModeId: String = BreathMode.BOX.id,

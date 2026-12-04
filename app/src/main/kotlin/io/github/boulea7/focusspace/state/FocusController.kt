@@ -307,7 +307,9 @@ class FocusController private constructor(
         fishTapSeq += 1L
         blockFishTaps += 1
         repository.updateFishAggregates(fish.tapsByDateSnapshot, fish.bestComboByDateSnapshot)
-        runCatching { woodfish.play(settings.woodfishTimbre) }
+        if (settings.woodfishSoundEnabled) {
+            runCatching { woodfish.play(settings.woodfishTimbre) }
+        }
         publish(now)
     }
 
@@ -330,7 +332,11 @@ class FocusController private constructor(
     fun setTimbre(timbre: WoodfishTimbre) {
         updateSettings { it.copy(woodfishTimbre = timbre) }
         // SPEC §5.5.4: switching timbre previews one tap (sound only, no count).
-        runCatching { woodfish.play(timbre) }
+        // The woodfish mute switch gates the preview too; updateSettings has
+        // already replaced `settings` with the fresh snapshot.
+        if (settings.woodfishSoundEnabled) {
+            runCatching { woodfish.play(timbre) }
+        }
     }
 
     // ==================================================================
@@ -414,6 +420,10 @@ class FocusController private constructor(
     fun setHapticsEnabled(enabled: Boolean) = updateSettings { it.copy(hapticsEnabled = enabled) }
 
     fun setCueSoundEnabled(enabled: Boolean) = updateSettings { it.copy(cueSoundEnabled = enabled) }
+
+    /** Independent persistent mute for the woodfish tap / timbre-preview sound. */
+    fun setWoodfishSoundEnabled(enabled: Boolean) =
+        updateSettings { it.copy(woodfishSoundEnabled = enabled) }
 
     fun setCueVolume(volume: Double) =
         updateSettings { it.copy(cueVolume = FocusRules.clampVolume(volume)) }

@@ -174,6 +174,14 @@ fun SettingsSubwindowContent(
         }
 
         SettingsSection(copy.timbreSection) {
+            SettingSwitchRow(
+                label = copy.woodfishSoundEnabled,
+                checked = settings.woodfishSoundEnabled,
+                onChange = {
+                    haptics.select(settings.hapticsEnabled)
+                    controller.setWoodfishSoundEnabled(it)
+                },
+            )
             Text(
                 text = copy.woodfishTimbreLabel,
                 fontSize = FocusTokens.MetaSize,

@@ -56,6 +56,9 @@ class FocusSettingsStore(private val prefs: SharedPreferences) {
             woodfishTimbre = WoodfishTimbre.fromId(
                 prefs.getString(FocusSettingsKeys.WOODFISH_TIMBRE, defaults.woodfishTimbre.id),
             ),
+            woodfishSoundEnabled = prefs.getBoolean(
+                FocusSettingsKeys.WOODFISH_SOUND_ENABLED, defaults.woodfishSoundEnabled,
+            ),
             fishScale = prefs.getFloat(FocusSettingsKeys.FISH_SCALE, defaults.fishScale.toFloat()).toDouble(),
             breathEnabledDefault = prefs.getBoolean(
                 FocusSettingsKeys.BREATH_ENABLED_DEFAULT, defaults.breathEnabledDefault,
@@ -88,6 +91,7 @@ class FocusSettingsStore(private val prefs: SharedPreferences) {
             putBoolean(FocusSettingsKeys.CUE_SOUND_ENABLED, s.cueSoundEnabled)
             putFloat(FocusSettingsKeys.CUE_VOLUME, s.cueVolume.toFloat())
             putString(FocusSettingsKeys.WOODFISH_TIMBRE, s.woodfishTimbre.id)
+            putBoolean(FocusSettingsKeys.WOODFISH_SOUND_ENABLED, s.woodfishSoundEnabled)
             putFloat(FocusSettingsKeys.FISH_SCALE, s.fishScale.toFloat())
             putBoolean(FocusSettingsKeys.BREATH_ENABLED_DEFAULT, s.breathEnabledDefault)
             putString(FocusSettingsKeys.BREATH_MODE, s.breathModeId)

@@ -23,6 +23,7 @@ class FocusSettingsTest {
         assertTrue(s.cueSoundEnabled)
         assertEquals(0.35, s.cueVolume, 1e-12)
         assertEquals(WoodfishTimbre.CLEAR, s.woodfishTimbre)
+        assertTrue(s.woodfishSoundEnabled)
         assertEquals(1.0, s.fishScale, 1e-12)
         assertFalse(s.breathEnabledDefault)
         assertEquals("box", s.breathModeId)
@@ -188,6 +189,33 @@ class FocusSettingsTest {
         // Non-numeric int falls back to default 25.
         assertEquals(25, normalized.customFocusMin)
         assertEquals(1.0, normalized.soundVolume(SoundChannel.RAIN), 1e-12)
+    }
+
+    @Test
+    fun woodfishSoundSwitchCodecAndBackCompat() {
+        val muted = FocusSettings(woodfishSoundEnabled = false)
+        val json = FocusSettingsCodec.toJson(muted)
+        assertEquals("woodfishSoundEnabled", FocusSettingsKeys.WOODFISH_SOUND_ENABLED)
+        assertFalse(JSONObject(json.toString()).getBoolean("woodfishSoundEnabled"))
+
+        val restored = FocusSettingsCodec.fromJson(JSONObject(json.toString()))
+        assertFalse(restored.woodfishSoundEnabled)
+        // Explicit false survives normalization.
+        assertFalse(muted.normalized().woodfishSoundEnabled)
+
+        // Old JSON / old SharedPreferences snapshots without the key default on.
+        assertTrue(FocusSettingsCodec.fromJson(JSONObject("{}")).woodfishSoundEnabled)
+        val legacy = JSONObject(
+            """{"locale":"zh-CN","woodfishTimbre":"deep","fishScale":1.1}""",
+        )
+        assertTrue(FocusSettingsCodec.fromJson(legacy).woodfishSoundEnabled)
+
+        // An explicit true round-trips as well.
+        assertTrue(
+            FocusSettingsCodec.fromJson(
+                JSONObject(FocusSettingsCodec.toJson(FocusSettings(woodfishSoundEnabled = true)).toString()),
+            ).woodfishSoundEnabled,
+        )
     }
 
     @Test

@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Switch
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 import io.github.boulea7.focusspace.core.FocusRules
@@ -224,6 +225,32 @@ fun WoodfishPad(
             color = FocusTokens.TextMuted,
             textAlign = TextAlign.Center,
         )
+
+        // One-tap woodfish mute (persisted; mirrors the settings row). The
+        // count / combo / animation path is untouched when the sound is off.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FocusTokens.GapMin),
+        ) {
+            Text(
+                text = copy.woodfishSoundEnabled,
+                fontSize = FocusTokens.BodySize,
+                fontWeight = FocusTokens.WeightMedium,
+                color = FocusTokens.TextPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = settings.woodfishSoundEnabled,
+                onCheckedChange = { enabled ->
+                    haptics.select(settings.hapticsEnabled)
+                    controller.setWoodfishSoundEnabled(enabled)
+                },
+                modifier = Modifier
+                    .focusHitTarget()
+                    .semantics { contentDescription = copy.woodfishSoundEnabled },
+            )
+        }
 
         // Three timbres.
         FocusSegmented(

@@ -19,6 +19,7 @@ object FocusSettingsKeys {
     const val CUE_SOUND_ENABLED: String = "cueSoundEnabled"
     const val CUE_VOLUME: String = "cueVolume"
     const val WOODFISH_TIMBRE: String = "woodfishTimbre"
+    const val WOODFISH_SOUND_ENABLED: String = "woodfishSoundEnabled"
     const val FISH_SCALE: String = "fishScale"
     const val BREATH_ENABLED_DEFAULT: String = "breathEnabledDefault"
     const val BREATH_MODE: String = "breathMode"
@@ -52,6 +53,7 @@ object FocusSettingsCodec {
             .put(FocusSettingsKeys.CUE_SOUND_ENABLED, s.cueSoundEnabled)
             .put(FocusSettingsKeys.CUE_VOLUME, s.cueVolume)
             .put(FocusSettingsKeys.WOODFISH_TIMBRE, s.woodfishTimbre.id)
+            .put(FocusSettingsKeys.WOODFISH_SOUND_ENABLED, s.woodfishSoundEnabled)
             .put(FocusSettingsKeys.FISH_SCALE, s.fishScale)
             .put(FocusSettingsKeys.BREATH_ENABLED_DEFAULT, s.breathEnabledDefault)
             .put(FocusSettingsKeys.BREATH_MODE, s.breathModeId)
@@ -85,6 +87,7 @@ object FocusSettingsCodec {
             cueSoundEnabled = root.optBoolean(FocusSettingsKeys.CUE_SOUND_ENABLED, defaults.cueSoundEnabled),
             cueVolume = root.optDouble(FocusSettingsKeys.CUE_VOLUME, defaults.cueVolume),
             woodfishTimbre = WoodfishTimbre.fromId(root.optString(FocusSettingsKeys.WOODFISH_TIMBRE, defaults.woodfishTimbre.id)),
+            woodfishSoundEnabled = root.optBoolean(FocusSettingsKeys.WOODFISH_SOUND_ENABLED, defaults.woodfishSoundEnabled),
             fishScale = root.optDouble(FocusSettingsKeys.FISH_SCALE, defaults.fishScale),
             breathEnabledDefault = root.optBoolean(FocusSettingsKeys.BREATH_ENABLED_DEFAULT, defaults.breathEnabledDefault),
             breathModeId = root.optString(FocusSettingsKeys.BREATH_MODE, defaults.breathModeId),

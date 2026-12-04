@@ -99,6 +99,7 @@ data class FocusStrings(
     val fishTapDesc: (Int) -> String,
     val fishHint: String,
     val fishPlusOne: String,
+    val woodfishSoundEnabled: String,
     val fishComboFloat: (Int) -> String,
 
     // Soundscape
@@ -277,6 +278,7 @@ object FocusStringsBank {
         fishTapDesc = { n -> "敲击木鱼，当前今日 $n 次" },
         fishHint = "注视木鱼，捏合或按 K 敲击",
         fishPlusOne = "+1",
+        woodfishSoundEnabled = "木鱼音效",
         fishComboFloat = { n -> "连击 x$n" },
 
         soundTitle = "声景混音",
@@ -439,6 +441,7 @@ object FocusStringsBank {
         fishTapDesc = { n -> "Tap the wooden fish; $n taps today" },
         fishHint = "Look at the fish and pinch, or press K",
         fishPlusOne = "+1",
+        woodfishSoundEnabled = "Woodfish sound",
         fishComboFloat = { n -> "Combo x$n" },
 
         soundTitle = "Soundscape mix",
