@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -365,7 +366,10 @@ fun FocusSquareButton(
         enabled = enabled,
         modifier = modifier
             .size(FocusTokens.HitMin)
-            .focusHitTarget(),
+            .focusHitTarget()
+            // The visual glyph (e.g. "A−") is decorative; the caller-supplied
+            // localized [label] is the accessible name (SPEC §5.6 / CE-010).
+            .semantics { contentDescription = label },
         shape = RoundedCornerShape(FocusTokens.RadiusControl),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,

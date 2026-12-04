@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -366,7 +367,16 @@ fun WoodfishPad(
                         controller.adjustFishScale(-0.05)
                     },
                 ) {
-                    Text("A−", fontSize = FocusTokens.BodySize, fontWeight = FocusTokens.WeightBold, color = FocusTokens.TextPrimary)
+                    // The "A−" glyph is pure visual shorthand; the button's
+                    // contentDescription carries the localized 缩小木鱼 label,
+                    // so clear the glyph's own text from the accessibility tree.
+                    Text(
+                        "A−",
+                        fontSize = FocusTokens.BodySize,
+                        fontWeight = FocusTokens.WeightBold,
+                        color = FocusTokens.TextPrimary,
+                        modifier = Modifier.clearAndSetSemantics { },
+                    )
                 }
                 Text(
                     text = "${(settings.fishScale * 100).roundToInt()}%",
@@ -385,7 +395,15 @@ fun WoodfishPad(
                         controller.adjustFishScale(0.05)
                     },
                 ) {
-                    Text("A+", fontSize = FocusTokens.BodySize, fontWeight = FocusTokens.WeightBold, color = FocusTokens.TextPrimary)
+                    // Same as the A− glyph: the localized 放大木鱼 description
+                    // is the accessible name; the visual "A+" stays silent.
+                    Text(
+                        "A+",
+                        fontSize = FocusTokens.BodySize,
+                        fontWeight = FocusTokens.WeightBold,
+                        color = FocusTokens.TextPrimary,
+                        modifier = Modifier.clearAndSetSemantics { },
+                    )
                 }
                 FocusSlider(
                     value = settings.fishScale.toFloat(),
