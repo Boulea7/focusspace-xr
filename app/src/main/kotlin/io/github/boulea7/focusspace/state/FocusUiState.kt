@@ -66,6 +66,8 @@ data class FocusUiState(
     val demoSeedConfirmOpen: Boolean = false,
     val statsOpen: Boolean,
     val coachVisible: Boolean,
+    /** Zero-based page index of the 5-step first-run coach tour (0..4). */
+    val coachStep: Int,
     /** Runtime breathing-guide toggle for the current break (default from settings). */
     val breathActive: Boolean,
     /** Breath phase frame while a break is active and breathing is on; else null. */

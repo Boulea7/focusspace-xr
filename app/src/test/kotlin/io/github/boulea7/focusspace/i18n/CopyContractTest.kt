@@ -79,4 +79,60 @@ class CopyContractTest {
         assertEquals("进行中锁定 · 下次开始可改", zh.configLockedHint)
         assertEquals("Locked · editable next session", en.configLockedHint)
     }
+
+    @Test
+    fun coachTourKeysAreCompleteAndStepThreeNamesStartFocus() {
+        val zh = FocusStringsBank.ZH_CN
+        val en = FocusStringsBank.EN_US
+
+        // The indicator lambda renders "step / total" in both locales.
+        assertEquals("1 / 5", zh.coachStepIndicator(1, 5))
+        assertEquals("5 / 5", zh.coachStepIndicator(5, 5))
+        assertEquals("1 / 5", en.coachStepIndicator(1, 5))
+        assertEquals("5 / 5", en.coachStepIndicator(5, 5))
+
+        // All 14 plain coach string keys are non-blank in both bundles.
+        val zhCoachStrings = listOf(
+            zh.coachStep1Title, zh.coachStep1Body,
+            zh.coachStep2Title, zh.coachStep2Body,
+            zh.coachStep3Title, zh.coachStep3Body,
+            zh.coachStep4Title, zh.coachStep4Body,
+            zh.coachStep5Title, zh.coachStep5Body,
+            zh.coachBack, zh.coachNext, zh.coachSkip, zh.coachReplay,
+        )
+        val enCoachStrings = listOf(
+            en.coachStep1Title, en.coachStep1Body,
+            en.coachStep2Title, en.coachStep2Body,
+            en.coachStep3Title, en.coachStep3Body,
+            en.coachStep4Title, en.coachStep4Body,
+            en.coachStep5Title, en.coachStep5Body,
+            en.coachBack, en.coachNext, en.coachSkip, en.coachReplay,
+        )
+        assertEquals(14, zhCoachStrings.size)
+        assertEquals(14, enCoachStrings.size)
+        zhCoachStrings.forEach { assertTrue("ZH coach key must be non-blank: $it", it.isNotBlank()) }
+        enCoachStrings.forEach { assertTrue("EN coach key must be non-blank: $it", it.isNotBlank()) }
+
+        // Step 3 points at the bottom Start-focus CTA in both locales.
+        assertTrue(zh.coachStep3Title.contains("开始专注"))
+        assertTrue(en.coachStep3Title.contains("Start focus"))
+
+        // Verbatim report §5 copy anchors (titles + nav + replay entry).
+        assertEquals("欢迎使用专注舱", zh.coachStep1Title)
+        assertEquals("Welcome to FocusSpace", en.coachStep1Title)
+        assertEquals("默认 25 分钟专注 + 5 分钟休息", zh.coachStep2Title)
+        assertEquals("Default: 25 min focus + 5 min break", en.coachStep2Title)
+        assertEquals("敲木鱼、混音，都不打断计时", zh.coachStep4Title)
+        assertEquals("Tap the fish or mix sounds — the timer keeps running", en.coachStep4Title)
+        assertEquals("到点自动记录，休息后再继续", zh.coachStep5Title)
+        assertEquals("Saved automatically, then a break starts", en.coachStep5Title)
+        assertEquals("上一步", zh.coachBack)
+        assertEquals("Back", en.coachBack)
+        assertEquals("下一步", zh.coachNext)
+        assertEquals("Next", en.coachNext)
+        assertEquals("跳过引导", zh.coachSkip)
+        assertEquals("Skip tour", en.coachSkip)
+        assertEquals("重新查看首次引导", zh.coachReplay)
+        assertEquals("Replay first-run guide", en.coachReplay)
+    }
 }

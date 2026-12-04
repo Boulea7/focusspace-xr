@@ -109,7 +109,7 @@ class FocusSettingsStore(private val prefs: SharedPreferences) {
         }
     }
 
-    // ---- First-run coach hint dismissal (not part of FocusSettings model) ----
+    // ---- First-run coach tour dismissal (not part of FocusSettings model) ----
 
     fun isCoachDismissed(): Boolean = prefs.getBoolean(KEY_COACH_DISMISSED, false)
 
@@ -117,7 +117,20 @@ class FocusSettingsStore(private val prefs: SharedPreferences) {
         prefs.edit().putBoolean(KEY_COACH_DISMISSED, dismissed).apply()
     }
 
+    /**
+     * Versioned 5-step coach tour seen flag (ITEM 3). The v1 single hint key
+     * stays for backward reads; the new paginated tour gates first launch on
+     * `coach_tour_seen_v2` so returning users who only saw the old hint still
+     * get the new guide once.
+     */
+    fun isCoachTourSeenV2(): Boolean = prefs.getBoolean(KEY_COACH_TOUR_SEEN_V2, false)
+
+    fun setCoachTourSeenV2(seen: Boolean) {
+        prefs.edit().putBoolean(KEY_COACH_TOUR_SEEN_V2, seen).apply()
+    }
+
     companion object {
         private const val KEY_COACH_DISMISSED = "coach_dismissed"
+        private const val KEY_COACH_TOUR_SEEN_V2 = "coach_tour_seen_v2"
     }
 }

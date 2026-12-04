@@ -42,10 +42,11 @@
 
 ## 截图
 
-`store/screens/` 内 14 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
+`store/screens/` 内 19 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
 （Roborazzi 1.49.0 + Robolectric 4.18.1 NATIVE Skia，由 `:app:recordStoreScreens`
 生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 首屏
-双栏同框与 880×600 窄栏回退、运行中英、木鱼特写 / 音效开关 / 音色缩放控件、休息
+双栏同框与 880×600 窄栏回退、运行中英、木鱼特写 / 音效开关 / 音色缩放控件、
+**5 步首启引导（real-coach-step-1..5-zh）**、休息
 呼吸、五轨混音、W2 统计顶部 KPI/7 日图、12 月历锚点帧与 12 枚成就徽章墙，以及
 设置内「载入演示数据」确认卡。它们是 Compose JVM
 渲染帧，**不是 PICO Space Pro 头显真机截图**。
@@ -69,6 +70,11 @@
 | --- |
 | ![木鱼音效开关开启态](store/screens/real-desk-fish-sound-zh.png) |
 | [`real-desk-fish-sound-zh.png`](store/screens/real-desk-fish-sound-zh.png)：木鱼卡提示语下方「木鱼音效」行与开启态 Switch（独立持久化静音入口，设置 → 电子木鱼内有同一开关） |
+
+| 首启 5 步引导 · 第 1 步（2240×1440） | 首启 5 步引导 · 第 5 步末步即开始（2240×1440） |
+| --- | --- |
+| ![首启引导第 1 步：欢迎使用专注舱](store/screens/real-coach-step-1-zh.png) | ![首启引导第 5 步：到点自动记录，主按钮为开始专注](store/screens/real-coach-step-5-zh.png) |
+| [`real-coach-step-1-zh.png`](store/screens/real-coach-step-1-zh.png)：固定在顶栏下方、滚动区之外的分页卡，`1 / 5` 指示与圆点、报告 §5 逐字文案、上一步 / 跳过引导 / 下一步；背景 READY 计时环已显示将开始的 `25:00` | [`real-coach-step-5-zh.png`](store/screens/real-coach-step-5-zh.png)：`5 / 5` 末页主按钮复用「开始专注」，点击写入 `coach_tour_seen_v2` 并直接启动第一个专注；第 2–4 帧为 `real-coach-step-2..4-zh.png`，设置 → 关于内可「重新查看首次引导」 |
 
 | 休息呼吸引导（2240×1440） | 五轨声景混音（2192×1320） |
 | --- | --- |

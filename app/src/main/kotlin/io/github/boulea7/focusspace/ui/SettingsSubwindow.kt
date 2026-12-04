@@ -298,6 +298,16 @@ fun SettingsSubwindowContent(
                 fontWeight = FocusTokens.WeightMedium,
                 color = FocusTokens.TextSecondary,
             )
+            // Reopen the 5-step first-run coach tour (persisted v2 flag is
+            // untouched by replay; finishing/skipping writes it again).
+            FocusSecondaryButton(
+                text = copy.coachReplay,
+                onClick = {
+                    haptics.select(settings.hapticsEnabled)
+                    controller.replayCoach()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         Text(

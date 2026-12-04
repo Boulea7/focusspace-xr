@@ -111,6 +111,17 @@ import java.io.FileInputStream
  *                                frame and the head path render one identical
  *                                control set; the frame is a real compact
  *                                controls anchor, not an overview duplicate
+ *   real-coach-step-1-zh.png … real-coach-step-5-zh.png
+ *                                2240x1440 first-run 5-step coach tour frames
+ *                                (coach_seen_v2 unseen fixture, pages advanced
+ *                                through nextCoachStep): the fixed CoachTourCard
+ *                                in the outer column above the shrunk scroll
+ *                                area carries the "n / 5" indicator + page dots,
+ *                                the report §5 title/body, Back / Skip secondary
+ *                                buttons and Next (pages 1-4) or the blue
+ *                                「开始专注」CTA (page 5, finishCoachTourAndStart);
+ *                                the READY ring behind the card previews 25:00
+ *                                after the READY-label engine fix
  *   real-break-breath-zh.png     Break phase in the wide LEFT column: BOX
  *                                breathing guide mid-inhale (吸气 2, inner breath
  *                                ring) with the guide switch and mode segmented
@@ -327,6 +338,28 @@ class StoreScreenScreenshotTest {
                 anchorSection = DeskScrollAnchor.FISH_CONTROLS,
                 anchorTopInsetDp = CONTROLS_ANCHOR_INSET_DP,
             )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = MAIN_QUALIFIERS, application = Application::class)
+    fun coachTourStepFrames() {
+        // The five fixed first-run coach pages at the real 1120x720 W1 size.
+        // Each page is a fresh unseen-v2 controller advanced via nextCoachStep;
+        // the card is mounted in FocusDeskContent's fixed outer column (no
+        // anchor / scroll), so every page is captured at scroll=0.
+        for (step in 0..4) {
+            val controller = StoreScreenFixtures.coachTourController(AppLanguage.ZH_CN, step)
+            captureStorePng(
+                fileName = "real-coach-step-${step + 1}-zh.png",
+                expectedWidthPx = MAIN_WIDTH_PX,
+                expectedHeightPx = MAIN_HEIGHT_PX,
+            ) {
+                DeskCaptureHost(
+                    controller,
+                    anchorSection = null,
+                )
+            }
         }
     }
 

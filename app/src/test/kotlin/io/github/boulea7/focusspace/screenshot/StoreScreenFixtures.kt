@@ -66,6 +66,29 @@ object StoreScreenFixtures {
     }
 
     /**
+     * First-run 5-step coach tour fixture (ITEM 3): a fresh controller whose
+     * `coach_tour_seen_v2` is unseen, advanced to the requested 0-based page
+     * via the real [FocusController.nextCoachStep] intent. Unlike [newController]
+     * it never dismisses the tour, so the fixed [io.github.boulea7.focusspace.ui.CoachTourCard]
+     * is composed for the `real-coach-step-N-zh.png` frames.
+     */
+    fun coachTourController(
+        locale: AppLanguage = AppLanguage.ZH_CN,
+        step: Int = 0,
+    ): FocusController {
+        val clock = MutableClock(epochAt(LocalDate.of(2026, 12, 28), 20, 0))
+        val controller = FocusController.createForScreenshot(appContext(), clock)
+        if (locale != AppLanguage.ZH_CN) controller.setLocale(locale)
+        require(step in 0..4) { "coach step must be 0..4, was $step" }
+        repeat(step) { controller.nextCoachStep() }
+        check(controller.state.value.coachVisible) { "coach tour must be visible for step $step" }
+        check(controller.state.value.coachStep == step) {
+            "coach step must be $step, got ${controller.state.value.coachStep}"
+        }
+        return controller
+    }
+
+    /**
      * Main W1 frame: a real 25/5 focus block running about 4 minutes in,
      * followed by five rapid woodfish taps inside the 2 s combo window
      * (combo x5 with the enhanced gold burst). The controller carries the same

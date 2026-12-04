@@ -395,8 +395,9 @@ private fun DeskAnchorAlignment(
 
 /**
  * The exact interior tree of the W1 MainPlanarWindow glass panel: the top
- * bar, the scrollable configuration / timer-ring / woodfish / soundscape
- * sections and the pinned bottom CTA. It deliberately contains no Spatial SDK
+ * bar, the fixed first-run [CoachTourCard] (when `state.coachVisible`), the
+ * scrollable configuration / timer-ring / woodfish / soundscape sections and
+ * the pinned bottom CTA. It deliberately contains no Spatial SDK
  * window host (`Subwindow` / `Augment` / `WindowContainer`) and reads no
  * Spatial CompositionLocal, so the JVM screenshot tests can render the real
  * tree under Robolectric with sample [FocusController] state and empty action
@@ -460,6 +461,19 @@ internal fun FocusDeskContent(
             onToggleLocale = onToggleLocale,
             onOpenSettings = onOpenSettings,
         )
+
+        // First-run 5-step coach tour. It lives in the fixed outer column
+        // (outside both scroll columns) so the whole card is visible at the
+        // 1120x720 default and the 880x600 minimum with scroll=0 (onboarding
+        // F1); the weighted middle area simply shrinks around it.
+        if (state.coachVisible) {
+            CoachTourCard(
+                copy = copy,
+                state = state,
+                controller = controller,
+                haptics = haptics,
+            )
+        }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -532,10 +546,6 @@ internal fun FocusDeskContent(
                                 // snapshot the W2 KPI tiles read (todayMinutes /
                                 // todayTomatoes); no new state or persistence.
                                 TodayFocusSummary(copy = copy, state = state)
-                            }
-
-                            if (state.coachVisible) {
-                                CoachHint(copy = copy, onDismiss = controller::dismissCoach)
                             }
                         }
                         ScrollBottomFade(
@@ -654,10 +664,6 @@ internal fun FocusDeskContent(
                         }
 
                         ConfigPanel(copy = copy, state = state, controller = controller, haptics = haptics)
-
-                        if (state.coachVisible) {
-                            CoachHint(copy = copy, onDismiss = controller::dismissCoach)
-                        }
 
                         TimerSection(
                             copy = copy,
@@ -841,27 +847,137 @@ private fun TopBar(
     }
 }
 
+/**
+ * The fixed first-run 5-step coach tour card (onboarding rewrite §5 / F1-F5).
+ * It is mounted in [FocusDeskContent]'s outer column AFTER the top bar and
+ * BEFORE the weighted scroll area, so it stays outside both scroll columns and
+ * is fully visible at the 1120x720 default and the 880x600 minimum with
+ * scroll=0. Pages 1-4 advance via「下一步」; the fifth page's primary button
+ * reuses [FocusStrings.startButton] and calls
+ * [FocusController.finishCoachTourAndStart] (persist v2 + start the first
+ * focus - 末步即开始). Back / Skip are secondary buttons; Esc / B walks the
+ * same pages through [FocusController.handleBack].
+ */
 @Composable
-private fun CoachHint(copy: FocusStrings, onDismiss: () -> Unit) {
-    Row(
+private fun CoachTourCard(
+    copy: FocusStrings,
+    state: io.github.boulea7.focusspace.state.FocusUiState,
+    controller: FocusController,
+    haptics: FocusHaptics,
+) {
+    val step = state.coachStep.coerceIn(0, COACH_TOUR_LAST_STEP)
+    val hapticsOn = state.settings.hapticsEnabled
+    val title = when (step) {
+        0 -> copy.coachStep1Title
+        1 -> copy.coachStep2Title
+        2 -> copy.coachStep3Title
+        3 -> copy.coachStep4Title
+        else -> copy.coachStep5Title
+    }
+    val body = when (step) {
+        0 -> copy.coachStep1Body
+        1 -> copy.coachStep2Body
+        2 -> copy.coachStep3Body
+        3 -> copy.coachStep4Body
+        else -> copy.coachStep5Body
+    }
+    val compactRowPadding = androidx.compose.foundation.layout.PaddingValues(
+        horizontal = 16.dp,
+        vertical = 10.dp,
+    )
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(FocusTokens.RadiusPanel))
             .background(FocusTokens.AccentSoft)
-            .padding(horizontal = FocusTokens.CardPadding, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+            .padding(FocusTokens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = copy.coachStepIndicator(step + 1, COACH_TOUR_TOTAL_STEPS),
+                fontSize = FocusTokens.CaptionSize,
+                fontWeight = FocusTokens.WeightBold,
+                color = FocusTokens.AccentPressed,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                repeat(COACH_TOUR_TOTAL_STEPS) { index ->
+                    Box(
+                        modifier = Modifier
+                            .size(if (index == step) 10.dp else 8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (index == step) {
+                                    FocusTokens.Accent
+                                } else {
+                                    FocusTokens.AccentPressed.copy(alpha = 0.25f)
+                                },
+                            ),
+                    )
+                }
+            }
+        }
         Text(
-            text = copy.coachText,
+            text = title,
+            fontSize = FocusTokens.TitleSmSize,
+            fontWeight = FocusTokens.WeightBold,
+            color = FocusTokens.TextPrimary,
+        )
+        Text(
+            text = body,
             fontSize = FocusTokens.MetaSize,
             fontWeight = FocusTokens.WeightMedium,
-            color = FocusTokens.AccentSoftInk,
-            modifier = Modifier.weight(1f),
+            color = FocusTokens.TextSecondary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
-        FocusSecondaryButton(text = copy.coachDismiss, onClick = onDismiss)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FocusTokens.Space3),
+        ) {
+            FocusSecondaryButton(
+                text = copy.coachBack,
+                onClick = {
+                    haptics.select(hapticsOn)
+                    controller.prevCoachStep()
+                },
+                contentPadding = compactRowPadding,
+            )
+            FocusSecondaryButton(
+                text = copy.coachSkip,
+                onClick = {
+                    haptics.select(hapticsOn)
+                    controller.skipCoachTour()
+                },
+                contentPadding = compactRowPadding,
+            )
+            FocusPrimaryButton(
+                text = if (step == COACH_TOUR_LAST_STEP) copy.startButton else copy.coachNext,
+                onClick = {
+                    haptics.commit(hapticsOn)
+                    if (step == COACH_TOUR_LAST_STEP) {
+                        controller.finishCoachTourAndStart()
+                    } else {
+                        controller.nextCoachStep()
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = compactRowPadding,
+            )
+        }
     }
 }
+
+private const val COACH_TOUR_TOTAL_STEPS = 5
+private const val COACH_TOUR_LAST_STEP = 4
 
 /**
  * Compact one-row replacement for [ConfigPanel] in the WIDE dual-column layout

@@ -100,7 +100,10 @@ class FocusController private constructor(
     private var clearStatsConfirmOpen: Boolean = false
     private var demoSeedConfirmOpen: Boolean = false
     private var statsOpen: Boolean = false
-    private var coachVisible: Boolean = !settingsStore.isCoachDismissed()
+    // The versioned 5-step tour shows on first launch (coach_tour_seen_v2);
+    // coachStep is the 0-based page index shared into FocusUiState.
+    private var coachVisible: Boolean = !settingsStore.isCoachTourSeenV2()
+    private var coachStep: Int = 0
     private var bannerDismissed: Boolean = false
     private var breathActive: Boolean = settings.breathEnabledDefault
 
@@ -491,10 +494,59 @@ class FocusController private constructor(
         publish()
     }
 
-    fun dismissCoach() {
+    // ==================================================================
+    // First-run 5-step coach tour (coach_seen_v2)
+    // ==================================================================
+
+    /** Advance the paginated tour one page (clamped at the last page). */
+    fun nextCoachStep() {
+        if (!coachVisible) return
+        if (coachStep < COACH_LAST_STEP) {
+            coachStep += 1
+            publish()
+        }
+    }
+
+    /** Go back one tour page; no-op on the first page. */
+    fun prevCoachStep() {
+        if (!coachVisible) return
+        if (coachStep > 0) {
+            coachStep -= 1
+            publish()
+        }
+    }
+
+    /** Dismiss the tour via Skip / Esc-on-first-page and persist seen v2. */
+    fun skipCoachTour() {
         coachVisible = false
-        settingsStore.setCoachDismissed(true)
+        coachStep = 0
+        settingsStore.setCoachTourSeenV2(true)
         publish()
+    }
+
+    /** Last-page primary action: persist dismissal and start the first focus. */
+    fun finishCoachTourAndStart() {
+        coachVisible = false
+        coachStep = 0
+        settingsStore.setCoachTourSeenV2(true)
+        publish()
+        startFocus()
+    }
+
+    /** Settings「重新查看首次引导」: close settings and reopen at page one. */
+    fun replayCoach() {
+        settingsOpen = false
+        coachStep = 0
+        coachVisible = true
+        publish()
+    }
+
+    /**
+     * Legacy hint dismissal kept for the screenshot fixtures / older call
+     * sites; the paginated tour's skip path is the v2 persistence entry.
+     */
+    fun dismissCoach() {
+        skipCoachTour()
     }
 
     fun dismissRecoveryBanner() {
@@ -574,6 +626,17 @@ class FocusController private constructor(
             } else {
                 statsOpen = false
                 publish()
+            }
+            return true
+        }
+        // 1b. First-run coach tour: Esc / B steps back one page; on the first
+        // page it skips and persists the v2 seen flag.
+        if (coachVisible) {
+            if (coachStep > 0) {
+                coachStep -= 1
+                publish()
+            } else {
+                skipCoachTour()
             }
             return true
         }
@@ -696,6 +759,7 @@ class FocusController private constructor(
             demoSeedConfirmOpen = demoSeedConfirmOpen,
             statsOpen = statsOpen,
             coachVisible = coachVisible,
+            coachStep = coachStep,
             breathActive = breathActive,
             breathFrame = breathFrame,
             completion = engine.state.lastCompletedFocus,
@@ -709,6 +773,8 @@ class FocusController private constructor(
         const val FOCUS_STATS_WINDOW_ID: String = "focus_stats"
         private const val FOCUS_LOG_FILE: String = "focus-log.json"
         private const val TAG: String = "FocusController"
+        /** Zero-based index of the fifth and final coach page. */
+        private const val COACH_LAST_STEP: Int = 4
 
         @Volatile
         private var instance: FocusController? = null
