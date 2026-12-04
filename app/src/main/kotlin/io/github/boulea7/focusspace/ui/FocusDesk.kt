@@ -7,15 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import com.pico.spatial.ui.design.Button
@@ -289,6 +293,65 @@ fun FocusDesk(controller: FocusController, rootModifier: Modifier = Modifier) {
 internal enum class DeskScrollAnchor { TIMER_CARD, FISH_CARD, FISH_CONTROLS }
 
 /**
+ * Minimum glass-inner content width (dp) for the W1 dual-column console.
+ * The 1120x720 production default yields 1048 dp of content width (12 dp
+ * outer padding + 24 dp window padding on each side) -> dual column; the
+ * 880x600 minimum window yields 808 dp -> the original single scroll column.
+ */
+private const val WIDE_LAYOUT_MIN_CONTENT_DP = 900
+
+/**
+ * Measured anchor / viewport coordinates for one scroll column. The screenshot
+ * framing attaches [anchorModifier] to the section card (or its controls row)
+ * and [viewportModifier] to the scrolling column; [DeskAnchorAlignment] then
+ * aligns the anchor to a fixed inset below the viewport top after layout.
+ */
+private class DeskAnchorHost {
+    var anchorCoords by mutableStateOf<LayoutCoordinates?>(null)
+    var viewportCoords by mutableStateOf<LayoutCoordinates?>(null)
+
+    val anchorModifier: Modifier
+        get() = Modifier.onGloballyPositioned { anchorCoords = it }
+
+    val viewportModifier: Modifier
+        get() = Modifier.onGloballyPositioned { viewportCoords = it }
+}
+
+/**
+ * Aligns [host]'s anchor inside [scrollState]'s viewport to [insetDp] below
+ * the viewport top, using the same formula as the original single-column
+ * framing: `target = visualTop + scrollValue - insetPx`, clamped to the scroll
+ * range, and only scrolls when the target actually changes. When [enabled] is
+ * false (no anchor requested, e.g. the production-default overview frame) no
+ * anchor is attached and the scroll state stays at its initial position.
+ */
+@Composable
+private fun DeskAnchorAlignment(
+    scrollState: ScrollState,
+    host: DeskAnchorHost,
+    insetDp: Int,
+    enabled: Boolean,
+) {
+    val density = LocalDensity.current
+    val anchorCoords = host.anchorCoords
+    val viewportCoords = host.viewportCoords
+    LaunchedEffect(enabled, scrollState, insetDp, anchorCoords, viewportCoords) {
+        if (!enabled) return@LaunchedEffect
+        val anchor = anchorCoords ?: return@LaunchedEffect
+        val viewport = viewportCoords ?: return@LaunchedEffect
+        val insetPx = with(density) { insetDp.dp.toPx() }.roundToInt()
+        // Current visual top of the anchor inside the scroll viewport; the plain
+        // verticalScroll column translates content by -scrollState.value, so the
+        // anchor's natural content offset is visualTop + scrollValue.
+        val visualTop = anchor.positionInRoot().y - viewport.positionInRoot().y
+        val target = (visualTop + scrollState.value - insetPx)
+            .roundToInt()
+            .coerceIn(0, scrollState.maxValue)
+        if (target != scrollState.value) scrollState.scrollTo(target)
+    }
+}
+
+/**
  * The exact interior tree of the W1 MainPlanarWindow glass panel: the top
  * bar, the scrollable configuration / timer-ring / woodfish / soundscape
  * sections and the pinned bottom CTA. It deliberately contains no Spatial SDK
@@ -298,11 +361,14 @@ internal enum class DeskScrollAnchor { TIMER_CARD, FISH_CARD, FISH_CONTROLS }
  * lambdas. Production [FocusDesk] calls this with its real navigator-backed
  * callbacks; behavior is unchanged.
  *
- * [initialScrollYPx] seeds the shared scroll column (pixels at the test
- * density) so store frames can land on the timer / woodfish / mixer sections;
- * the production call uses the default top position. [anchorSection] /
+ * [initialScrollYPx] seeds the narrow fallback scroll column (pixels at the
+ * test density) so store frames can land on the timer / woodfish / mixer
+ * sections; the production call uses the default top position. At glass-inner
+ * content width >= [WIDE_LAYOUT_MIN_CONTENT_DP] the middle area renders two
+ * independent scroll columns (timer-first left, woodfish-first right); below
+ * that breakpoint it keeps the original single column. [anchorSection] /
  * [anchorTopInsetDp] optionally re-align the named section after layout for
- * locale-independent store framing (screenshot tests only).
+ * locale-independent store framing (screenshot tests only; per-column hosts).
  */
 @Composable
 internal fun FocusDeskContent(
@@ -318,26 +384,16 @@ internal fun FocusDeskContent(
 ) {
     val state by controller.state.collectAsState()
     val copy = FocusStringsBank.forLocale(state.settings.locale)
-    val scrollState = rememberScrollState(initial = initialScrollYPx)
-    val density = LocalDensity.current
-    var anchorCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var viewportCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    LaunchedEffect(anchorSection, anchorCoords, viewportCoords) {
-        val anchor = anchorCoords ?: return@LaunchedEffect
-        val viewport = viewportCoords ?: return@LaunchedEffect
-        val insetPx = with(density) { anchorTopInsetDp.dp.toPx() }.roundToInt()
-        // Current visual top of the anchor inside the scroll viewport; the
-        // plain verticalScroll column translates content by -scrollState.value,
-        // so the anchor's natural content offset is visualTop + scrollValue.
-        val visualTop = anchor.positionInRoot().y - viewport.positionInRoot().y
-        val target = (visualTop + scrollState.value - insetPx)
-            .roundToInt()
-            .coerceIn(0, scrollState.maxValue)
-        if (target != scrollState.value) scrollState.scrollTo(target)
-    }
-    val anchorPositionModifier = Modifier.onGloballyPositioned { coordinates ->
-        anchorCoords = coordinates
-    }
+    // The narrow fallback keeps the original single column and its seeded
+    // initial scroll; the wide layout has two independent columns. With no
+    // anchor requested (production-default overview) all three stay at 0.
+    val narrowScrollState = rememberScrollState(initial = initialScrollYPx)
+    val leftScrollState = rememberScrollState()
+    val rightScrollState = rememberScrollState()
+    val narrowAnchorHost = remember { DeskAnchorHost() }
+    val leftTimerAnchorHost = remember { DeskAnchorHost() }
+    val rightFishAnchorHost = remember { DeskAnchorHost() }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -363,55 +419,196 @@ internal fun FocusDeskContent(
             onOpenSettings = onOpenSettings,
         )
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scrollState)
-                .onGloballyPositioned { coordinates -> viewportCoords = coordinates },
-            verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+                .fillMaxWidth(),
         ) {
-            val recoveryCode = state.recoveryCode
-            if (recoveryCode != null) {
-                RecoveryBanner(code = recoveryCode, copy = copy, onDismiss = controller::dismissRecoveryBanner)
+            // maxWidth is the glass-inner content width: 1048 dp at the
+            // 1120x720 production default, 808 dp at the 880x600 minimum.
+            val wide = maxWidth >= WIDE_LAYOUT_MIN_CONTENT_DP.dp
+            if (wide) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+                ) {
+                    // Left console column: recovery banner, then the timer ring
+                    // BEFORE configuration so the complete ring (arc / time /
+                    // phase / round) sits inside the ~480 dp first viewport at
+                    // scroll=0 - the roadshow first-screen composition.
+                    Column(
+                        modifier = Modifier
+                            .weight(1.05f)
+                            .fillMaxHeight()
+                            .verticalScroll(leftScrollState)
+                            .then(
+                                if (anchorSection == DeskScrollAnchor.TIMER_CARD) {
+                                    leftTimerAnchorHost.viewportModifier
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+                    ) {
+                        val recoveryCode = state.recoveryCode
+                        if (recoveryCode != null) {
+                            RecoveryBanner(code = recoveryCode, copy = copy, onDismiss = controller::dismissRecoveryBanner)
+                        }
+
+                        TimerSection(
+                            copy = copy,
+                            state = state,
+                            controller = controller,
+                            haptics = haptics,
+                            // 224-240 dp is the sanctioned compact range; 240 keeps
+                            // the four-line break/breath ring legible while the
+                            // whole card stays inside the ~480 dp first viewport.
+                            ringHeight = 240.dp,
+                            cardModifier = if (anchorSection == DeskScrollAnchor.TIMER_CARD) {
+                                leftTimerAnchorHost.anchorModifier
+                            } else {
+                                Modifier
+                            },
+                        )
+
+                        ConfigPanel(copy = copy, state = state, controller = controller, haptics = haptics)
+
+                        if (state.coachVisible) {
+                            CoachHint(copy = copy, onDismiss = controller::dismissCoach)
+                        }
+                    }
+
+                    // Right console column: the woodfish hero at a compact
+                    // 272 dp base so the count row, combo badge, full fish and
+                    // hint share the first viewport; the sound switch, timbres,
+                    // scale row and the five-track mixer scroll inside it.
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rightScrollState)
+                            .then(
+                                if (anchorSection == DeskScrollAnchor.FISH_CARD ||
+                                    anchorSection == DeskScrollAnchor.FISH_CONTROLS
+                                ) {
+                                    rightFishAnchorHost.viewportModifier
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+                    ) {
+                        WoodfishPad(
+                            copy = copy,
+                            state = state,
+                            controller = controller,
+                            haptics = haptics,
+                            fishBaseSize = 272.dp,
+                            modifier = if (anchorSection == DeskScrollAnchor.FISH_CARD) {
+                                rightFishAnchorHost.anchorModifier
+                            } else {
+                                Modifier
+                            },
+                            controlsAnchorModifier = if (anchorSection == DeskScrollAnchor.FISH_CONTROLS) {
+                                rightFishAnchorHost.anchorModifier
+                            } else {
+                                Modifier
+                            },
+                        )
+
+                        SoundscapePanel(copy = copy, state = state, controller = controller, haptics = haptics)
+
+                        Text(
+                            text = copy.keyboardHint,
+                            fontSize = FocusTokens.CaptionSize,
+                            fontWeight = FocusTokens.WeightMedium,
+                            color = FocusTokens.TextMuted,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                }
+
+                DeskAnchorAlignment(
+                    scrollState = leftScrollState,
+                    host = leftTimerAnchorHost,
+                    insetDp = anchorTopInsetDp,
+                    enabled = anchorSection == DeskScrollAnchor.TIMER_CARD,
+                )
+                DeskAnchorAlignment(
+                    scrollState = rightScrollState,
+                    host = rightFishAnchorHost,
+                    insetDp = anchorTopInsetDp,
+                    enabled = anchorSection == DeskScrollAnchor.FISH_CARD ||
+                        anchorSection == DeskScrollAnchor.FISH_CONTROLS,
+                )
+            } else {
+                // Narrow fallback (880x600 minimum): the original single scroll
+                // column with the original section order and anchor math.
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(narrowScrollState)
+                        .then(narrowAnchorHost.viewportModifier),
+                    verticalArrangement = Arrangement.spacedBy(FocusTokens.SectionGap),
+                ) {
+                    val recoveryCode = state.recoveryCode
+                    if (recoveryCode != null) {
+                        RecoveryBanner(code = recoveryCode, copy = copy, onDismiss = controller::dismissRecoveryBanner)
+                    }
+
+                    ConfigPanel(copy = copy, state = state, controller = controller, haptics = haptics)
+
+                    if (state.coachVisible) {
+                        CoachHint(copy = copy, onDismiss = controller::dismissCoach)
+                    }
+
+                    TimerSection(
+                        copy = copy,
+                        state = state,
+                        controller = controller,
+                        haptics = haptics,
+                        cardModifier = if (anchorSection == DeskScrollAnchor.TIMER_CARD) {
+                            narrowAnchorHost.anchorModifier
+                        } else {
+                            Modifier
+                        },
+                    )
+
+                    WoodfishPad(
+                        copy = copy,
+                        state = state,
+                        controller = controller,
+                        haptics = haptics,
+                        modifier = if (anchorSection == DeskScrollAnchor.FISH_CARD) {
+                            narrowAnchorHost.anchorModifier
+                        } else {
+                            Modifier
+                        },
+                        controlsAnchorModifier = if (anchorSection == DeskScrollAnchor.FISH_CONTROLS) {
+                            narrowAnchorHost.anchorModifier
+                        } else {
+                            Modifier
+                        },
+                    )
+
+                    SoundscapePanel(copy = copy, state = state, controller = controller, haptics = haptics)
+
+                    Text(
+                        text = copy.keyboardHint,
+                        fontSize = FocusTokens.CaptionSize,
+                        fontWeight = FocusTokens.WeightMedium,
+                        color = FocusTokens.TextMuted,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+
+                DeskAnchorAlignment(
+                    scrollState = narrowScrollState,
+                    host = narrowAnchorHost,
+                    insetDp = anchorTopInsetDp,
+                    enabled = anchorSection != null,
+                )
             }
-
-            ConfigPanel(copy = copy, state = state, controller = controller, haptics = haptics)
-
-            if (state.coachVisible) {
-                CoachHint(copy = copy, onDismiss = controller::dismissCoach)
-            }
-
-            TimerSection(
-                copy = copy,
-                state = state,
-                controller = controller,
-                haptics = haptics,
-                cardModifier = if (anchorSection == DeskScrollAnchor.TIMER_CARD) anchorPositionModifier else Modifier,
-            )
-
-            WoodfishPad(
-                copy = copy,
-                state = state,
-                controller = controller,
-                haptics = haptics,
-                modifier = if (anchorSection == DeskScrollAnchor.FISH_CARD) anchorPositionModifier else Modifier,
-                controlsAnchorModifier = if (anchorSection == DeskScrollAnchor.FISH_CONTROLS) {
-                    anchorPositionModifier
-                } else {
-                    Modifier
-                },
-            )
-
-            SoundscapePanel(copy = copy, state = state, controller = controller, haptics = haptics)
-
-            Text(
-                text = copy.keyboardHint,
-                fontSize = FocusTokens.CaptionSize,
-                fontWeight = FocusTokens.WeightMedium,
-                color = FocusTokens.TextMuted,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
         }
 
         BottomControlBar(copy = copy, state = state, controller = controller, haptics = haptics)
@@ -597,6 +794,7 @@ private fun TimerSection(
     controller: FocusController,
     haptics: FocusHaptics,
     cardModifier: Modifier = Modifier,
+    ringHeight: Dp = 286.dp,
 ) {
     val settings = state.settings
     val isBreak = state.frame.kind != null && state.frame.kind != SessionKind.FOCUS
@@ -613,7 +811,7 @@ private fun TimerSection(
         verticalArrangement = Arrangement.spacedBy(FocusTokens.Space4),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(286.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().height(ringHeight)) {
             TimerRing(copy = copy, state = state, modifier = Modifier.fillMaxSize())
         }
         if (isBreak) {

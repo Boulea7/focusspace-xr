@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Switch
 import com.pico.spatial.ui.design.Text
@@ -81,6 +82,11 @@ fun WoodfishPad(
     controller: FocusController,
     haptics: FocusHaptics,
     modifier: Modifier = Modifier,
+    // Base diameter of the hero fish before the persisted 0.8-1.4 scale and
+    // the 240..460 dp coerce. The single-column desk uses the 340 dp default;
+    // the W1 wide right column passes 272 dp so count / fish / hint share the
+    // first viewport with the timer ring in the left column.
+    fishBaseSize: Dp = 340.dp,
     // Test-only framing anchor attached to the timbre segmented row so the
     // store controls frame can scroll the 音色 / 缩放 controls into view.
     controlsAnchorModifier: Modifier = Modifier,
@@ -170,7 +176,7 @@ fun WoodfishPad(
                 .fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
-            val baseSize = 340.dp
+            val baseSize = fishBaseSize
             val fishSize = (baseSize * settings.fishScale.toFloat()).coerceIn(240.dp, 460.dp)
 
             Box(

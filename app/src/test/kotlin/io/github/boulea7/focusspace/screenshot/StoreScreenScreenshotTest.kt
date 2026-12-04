@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -20,6 +21,7 @@ import io.github.boulea7.focusspace.ui.DeskScrollAnchor
 import io.github.boulea7.focusspace.ui.FocusDeskContent
 import io.github.boulea7.focusspace.ui.SoundscapePanel
 import io.github.boulea7.focusspace.ui.StatsWindowContent
+import io.github.boulea7.focusspace.ui.WoodfishPad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,36 +38,58 @@ import java.io.FileInputStream
  * directory in the `store.screens.dir` system property (set by the Gradle
  * test tasks):
  *
- *   real-desk-running-zh.png     W1 MainPlanarWindow 1120x720dp, Chinese
- *                                default: 25/5 focus block RUNNING (~20:48 left,
- *                                blue ring arc) with five fresh woodfish taps
- *                                (combo x5, 今日 36 击); the TimerSection card is
- *                                anchor-aligned below the scroll viewport top so
- *                                its full top rim is visible and the fish count
- *                                row stays in frame
+ *   real-desk-overview-zh.png     W1 MainPlanarWindow 1120x720dp, Chinese,
+ *                                PRODUCTION DEFAULT geometry (no anchor, every
+ *                                scroll state at 0): the responsive wide dual
+ *                                column (glass-inner width 1048dp >= 900dp
+ *                                breakpoint) puts the complete 224dp timer ring
+ *                                card (20:48 / 专注中 / 第 1 / 4 轮, blue arc) in
+ *                                the LEFT column and the 272dp woodfish hero
+ *                                (今日 36 击, 连击 x5, full original fish, gaze
+ *                                hint, 木鱼音效 switch) in the RIGHT column, so
+ *                                ring and fish are in the same first frame; the
+ *                                pinned 暂停 / 结束 bar stays visible
+ *   real-desk-narrow-zh.png       W1 minimum window 880x600dp (1760x1200 px):
+ *                                glass-inner width 808dp < 900dp, so the original
+ *                                single scroll column / section order is used;
+ *                                the TIMER_CARD anchor (12dp inset) locks the
+ *                                narrow fallback and its anchor math
+ *   real-desk-running-zh.png     W1 1120x720dp Chinese, TIMER_CARD anchor in
+ *                                the wide LEFT column (224dp ring): 25/5 focus
+ *                                block RUNNING (~20:48 left, blue ring arc) with
+ *                                five fresh woodfish taps (combo x5, 今日 36 击);
+ *                                the anchor aligns the timer card to the column
+ *                                viewport top so its full rim is visible
  *   real-desk-running-en.png     Same W1 state in the complete English locale;
- *                                the same layout anchor keeps ZH/EN geometry
- *                                identical despite different text metrics
- *   real-desk-fish-strike-zh.png W1 anchor on the WoodfishPad card: the large
- *                                original woodfish is the visual centre with the
- *                                今日 36 击 row, the enhanced 连击 x5 badge and
- *                                the gaze/tap hint. This is the Roborazzi idle
- *                                settled frame: the gold strike halo / particles
- *                                / floating +1 are a ~500 ms one-shot animation
- *                                keyed by fishTapSeq and are not present in the
- *                                PNG (the persistent strike evidence is the
- *                                count + combo badge)
+ *                                the same per-column layout anchor keeps ZH/EN
+ *                                geometry identical despite different text metrics
+ *   real-desk-fish-strike-zh.png 2240x1440 woodfish CLOSE-UP: the real
+ *                                WoodfishPad card at its canonical 340 dp base
+ *                                rendered standalone on the pale backdrop (not
+ *                                the desk host), so the original warm woodfish
+ *                                is the visual centre with the 今日 36 击 row,
+ *                                the enhanced 连击 x5 badge, the gaze/tap hint,
+ *                                the 木鱼音效 switch and the timbre / scale
+ *                                controls. The dual-column in-desk hero is the
+ *                                separate real-desk-overview-zh.png frame. This
+ *                                is the Roborazzi idle settled frame: the gold
+ *                                strike halo / particles / floating +1 are a
+ *                                ~500 ms one-shot animation keyed by fishTapSeq
+ *                                and are not present in the PNG (the persistent
+ *                                strike evidence is the count + combo badge)
  *   real-desk-fish-controls-zh.png
- *                                Extra evidence frame: the WoodfishPad anchor
- *                                on the timbre segmented row, showing 清亮 /
- *                                低沉 / 引磬轻叮 and the A− / 100% / A+ scale
- *                                row with its slider (the fish card is ~1238 px
- *                                tall, taller than the 960 px scroll viewport, so
- *                                the controls get their own frame instead of
+ *                                Extra evidence frame: the wide RIGHT column
+ *                                FISH_CONTROLS anchor on the timbre segmented
+ *                                row, showing 清亮 / 低沉 / 引磬轻叮 and the
+ *                                A− / 100% / A+ scale row with its slider (the
+ *                                sound switch / hint / hero fish sit above the
+ *                                anchored row and scroll with the column; the
+ *                                controls get their own frame instead of
  *                                shrinking the hero fish)
- *   real-break-breath-zh.png     Break phase: BOX breathing guide mid-inhale
- *                                (吸气 2, inner breath ring) with the guide
- *                                switch and mode segmented control; the timer
+ *   real-break-breath-zh.png     Break phase in the wide LEFT column: BOX
+ *                                breathing guide mid-inhale (吸气 2, inner breath
+ *                                ring) with the guide switch and mode segmented
+ *                                control under the compact 224dp ring; the timer
  *                                card uses a tight top inset so the whole break
  *                                card (including the segmented control) fits
  *   real-soundscape-mix-zh.png   The real five-channel SoundscapePanel at its
@@ -79,8 +103,12 @@ import java.io.FileInputStream
  *                                scrolled (anchor) so all six weeks, the today
  *                                cell and the legend are fully inside the frame
  *
- * The W1/W2 scroll framing is driven by layout anchors
- * ([io.github.boulea7.focusspace.ui.DeskScrollAnchor] and
+ * The W1 middle area is a BoxWithConstraints: content width >= 900dp selects
+ * the two independent scroll columns (left: banner / timer / config / coach;
+ * right: woodfish / soundscape / keyboard hint), otherwise the original single
+ * column. Scroll framing is driven by layout anchors
+ * ([io.github.boulea7.focusspace.ui.DeskScrollAnchor] per column via
+ * `DeskAnchorHost` / `DeskAnchorAlignment`, and
  * `StatsWindowContent(frameCalendar = true)`) measured after the first layout,
  * not by locale-fragile fixed pixel offsets. The Spatial SDK hosts / locals
  * (`DefaultWindowContainer` / `WindowContainer`, native `Subwindow`,
@@ -133,6 +161,46 @@ class StoreScreenScreenshotTest {
 
     @Test
     @Config(qualifiers = MAIN_QUALIFIERS, application = Application::class)
+    fun realDeskOverviewChinese() {
+        val controller = StoreScreenFixtures.runningDeskController(AppLanguage.ZH_CN)
+        captureStorePng(
+            fileName = "real-desk-overview-zh.png",
+            expectedWidthPx = MAIN_WIDTH_PX,
+            expectedHeightPx = MAIN_HEIGHT_PX,
+        ) {
+            // Production-default geometry: no anchor, every column at scroll 0.
+            // The W1 wide dual column puts the 224 dp ring card in the left
+            // column and the 272 dp woodfish hero in the right column, so the
+            // ring and the fish share the first 1120x720 viewport.
+            DeskCaptureHost(
+                controller,
+                anchorSection = null,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = NARROW_QUALIFIERS, application = Application::class)
+    fun realDeskNarrowFallbackChinese() {
+        val controller = StoreScreenFixtures.runningDeskController(AppLanguage.ZH_CN)
+        captureStorePng(
+            fileName = "real-desk-narrow-zh.png",
+            expectedWidthPx = NARROW_WIDTH_PX,
+            expectedHeightPx = NARROW_HEIGHT_PX,
+        ) {
+            // 880x600 dp minimum window -> 808 dp glass-inner width < 900 dp
+            // breakpoint -> the original single scroll column with the timer
+            // card anchor; locks the narrow fallback against regression.
+            DeskCaptureHost(
+                controller,
+                anchorSection = DeskScrollAnchor.TIMER_CARD,
+                anchorTopInsetDp = 12,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = MAIN_QUALIFIERS, application = Application::class)
     fun realDeskFishStrikeChinese() {
         val controller = StoreScreenFixtures.runningDeskController(AppLanguage.ZH_CN)
         captureStorePng(
@@ -140,11 +208,35 @@ class StoreScreenScreenshotTest {
             expectedWidthPx = MAIN_WIDTH_PX,
             expectedHeightPx = MAIN_HEIGHT_PX,
         ) {
-            DeskCaptureHost(
-                controller,
-                anchorSection = DeskScrollAnchor.FISH_CARD,
-                anchorTopInsetDp = FISH_HERO_ANCHOR_INSET_DP,
-            )
+            // Dedicated woodfish hero close-up at the full W1 capture size:
+            // the real WoodfishPad card at its canonical 340 dp base, centred
+            // on the same pale backdrop as the desk hosts. The dual-column
+            // overview frame carries the in-desk context (ring + fish together);
+            // this frame is the woodfish close-up used by detail-1 and the
+            // poster's fish narrative. The fixture keeps 今日 36 击 / 连击 x5.
+            val state by controller.state.collectAsState()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFE4ECFF),
+                                Color(0xFFF7F2E8),
+                                Color(0xFFE8EDFB),
+                            ),
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                WoodfishPad(
+                    copy = FocusStringsBank.forLocale(state.settings.locale),
+                    state = state,
+                    controller = controller,
+                    haptics = StoreScreenFixtures.noopHaptics(),
+                    modifier = Modifier.padding(horizontal = FISH_STRIKE_HOST_PADDING_DP.dp),
+                )
+            }
         }
     }
 
@@ -344,6 +436,13 @@ class StoreScreenScreenshotTest {
         const val MAIN_WIDTH_PX = 2240
         const val MAIN_HEIGHT_PX = 1440
 
+        // W1 minimum window (Main.kt minWidth=880 / minHeight=600) at xhdpi.
+        // Glass-inner content width is 880 - 2*12 outer - 2*24 window = 808 dp,
+        // below WIDE_LAYOUT_MIN_CONTENT_DP=900 -> single-column fallback.
+        const val NARROW_QUALIFIERS = "w880dp-h600dp-xhdpi"
+        const val NARROW_WIDTH_PX = 1760
+        const val NARROW_HEIGHT_PX = 1200
+
         const val STATS_QUALIFIERS = "w720dp-h820dp-xhdpi"
         const val STATS_WIDTH_PX = 1440
         const val STATS_HEIGHT_PX = 1640
@@ -366,5 +465,10 @@ class StoreScreenScreenshotTest {
         const val FISH_HERO_ANCHOR_INSET_DP = 8
         const val BREAK_ANCHOR_INSET_DP = 4
         const val CONTROLS_ANCHOR_INSET_DP = 12
+
+        // Standalone fish-strike close-up host: horizontal padding around the
+        // full WoodfishPad card at its 340 dp canonical base (the card is
+        // centred vertically in the 720 dp main capture).
+        const val FISH_STRIKE_HOST_PADDING_DP = 40
     }
 }

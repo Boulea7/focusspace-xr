@@ -35,26 +35,37 @@
 
 ## 截图
 
-`store/screens/` 内 7 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
+`store/screens/` 内 10 张 `real-*.png` 是**应用自身 Compose UI 在 JVM 上的真实渲染帧**
 （Roborazzi 1.49.0 + Robolectric 4.18.1 NATIVE Skia，由 `:app:recordStoreScreens`
-生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 运行中
-中英、木鱼敲击与控件、休息呼吸、五轨混音与 W2 统计周历。它们是 Compose JVM
-渲染帧，**不是 PICO Space Pro 头显真机截图**。
+生成；逐帧状态与生成方式见 [`store/README.md`](store/README.md)），覆盖 W1 首屏
+双栏同框与 880×600 窄栏回退、运行中英、木鱼特写 / 音效开关 / 音色缩放控件、休息
+呼吸、五轨混音与 W2 统计周历。它们是 Compose JVM 渲染帧，**不是 PICO Space Pro
+头显真机截图**。
+
+| W1 首屏双栏 · 生产默认 1120×720（2240×1440） | W1 窄断点回退 · 880×600（1760×1200） |
+| --- | --- |
+| ![W1 首屏双栏：计时环与木鱼同框](store/screens/real-desk-overview-zh.png) | ![W1 880×600 单栏回退](store/screens/real-desk-narrow-zh.png) |
+| [`real-desk-overview-zh.png`](store/screens/real-desk-overview-zh.png)：无锚点、scroll=0 的生产几何；玻璃内宽 1048dp ≥ 900dp 断点走双栏——左栏完整 240dp 计时环（20:48 / 专注中 / 第 1/4 轮 + 蓝色弧）与番茄配置，右栏 272dp 木鱼（今日 36 击、连击 x5、完整木鱼、提示与「木鱼音效」开关），底部暂停 / 结束栏常驻 | [`real-desk-narrow-zh.png`](store/screens/real-desk-narrow-zh.png)：880×600 窗口下限（玻璃内宽 808dp < 900dp）保留原单栏顺序，TIMER_CARD 锚定 286dp 大环卡，锁定窄断点不回归 |
 
 | W1 运行中 · 中文（2240×1440） | W1 Running · English（2240×1440） |
 | --- | --- |
 | ![W1 专注舱运行中中文](store/screens/real-desk-running-zh.png) | ![W1 running English](store/screens/real-desk-running-en.png) |
-| [`real-desk-running-zh.png`](store/screens/real-desk-running-zh.png)：25/5 专注 RUNNING、进度环、第 1/4 轮、木鱼今日 36 击与连击 x5 | [`real-desk-running-en.png`](store/screens/real-desk-running-en.png)：同一帧状态的完整英文 locale |
+| [`real-desk-running-zh.png`](store/screens/real-desk-running-zh.png)：25/5 专注 RUNNING、蓝色进度环、第 1/4 轮、木鱼今日 36 击与连击 x5 的双栏锚定帧 | [`real-desk-running-en.png`](store/screens/real-desk-running-en.png)：同一帧状态的完整英文 locale（Focusing / Round 1 / 4 / 36 taps today / Combo x5 / Woodfish sound），栏序与尺寸和中文一致 |
 
-| 木鱼敲击帧（2240×1440） | 木鱼音色 / 缩放控件（2240×1440） |
+| 木鱼特写（2240×1440） | 木鱼音色 / 缩放控件（2240×1440） |
 | --- | --- |
-| ![原创暖木电子木鱼敲击帧](store/screens/real-desk-fish-strike-zh.png) | ![木鱼三种音色与缩放行](store/screens/real-desk-fish-controls-zh.png) |
-| [`real-desk-fish-strike-zh.png`](store/screens/real-desk-fish-strike-zh.png)：原创暖木 Canvas 木鱼与「连击 x5」徽章 | [`real-desk-fish-controls-zh.png`](store/screens/real-desk-fish-controls-zh.png)：清亮 / 低沉 / 引磬三音色与 A−/A+ 缩放行 |
+| ![原创暖木电子木鱼特写](store/screens/real-desk-fish-strike-zh.png) | ![木鱼三种音色与缩放行](store/screens/real-desk-fish-controls-zh.png) |
+| [`real-desk-fish-strike-zh.png`](store/screens/real-desk-fish-strike-zh.png)：WoodfishPad 卡片 340dp 英雄特写，今日 36 击 + 增强连击 x5 徽章、注视提示、木鱼音效开关与三音色 / A− A+ 缩放行 | [`real-desk-fish-controls-zh.png`](store/screens/real-desk-fish-controls-zh.png)：宽右栏 FISH_CONTROLS 锚定，清亮 / 低沉 / 引磬轻叮与 A−/100%/A+ 缩放行，下方接五轨声景卡 |
+
+| 木鱼音效开关证据（1280×1560） |
+| --- |
+| ![木鱼音效开关开启态](store/screens/real-desk-fish-sound-zh.png) |
+| [`real-desk-fish-sound-zh.png`](store/screens/real-desk-fish-sound-zh.png)：木鱼卡提示语下方「木鱼音效」行与开启态 Switch（独立持久化静音入口，设置 → 电子木鱼内有同一开关） |
 
 | 休息呼吸引导（2240×1440） | 五轨声景混音（2192×1320） |
 | --- | --- |
 | ![休息呼吸方块模式相位环](store/screens/real-break-breath-zh.png) | ![五轨可混音声景面板](store/screens/real-soundscape-mix-zh.png) |
-| [`real-break-breath-zh.png`](store/screens/real-break-breath-zh.png)：完成 25 分钟专注后的 5 分钟短休、方块 4-4-4-4 相位环 | [`real-soundscape-mix-zh.png`](store/screens/real-soundscape-mix-zh.png)：雨 40%、林鸟 50% 开启，五轨独立开关与音量 |
+| [`real-break-breath-zh.png`](store/screens/real-break-breath-zh.png)：完成 25 分钟专注后的 5 分钟短休、方块 4-4-4-4 相位环（吸气 2 / 04:58）与引导开关、4-7-8 / 方块 / 共振分段 | [`real-soundscape-mix-zh.png`](store/screens/real-soundscape-mix-zh.png)：雨 40%、林鸟 50% 开启，五轨独立开关与音量 |
 
 | W2 专注统计 · 周历（1440×1640） |
 | --- |
@@ -65,9 +76,9 @@
 [`docs/SPEC.md`](docs/SPEC.md) §11.4 由使用者本人在 Space Pro 上执行；仓库目前
 没有 `docs/screenshots/` 目录，也没有任何真机验收记录，本节不代表真机验收结论。
 
-已生成的商店物料（标题「专注舱」；宽海报与 `detail-1.jpg` 已用上面的木鱼真实
-渲染帧 `real-desk-fish-strike-zh.png` 经 `tools/make_poster.py --screenshot`
-合成）：
+已生成的商店物料（标题「专注舱」；宽海报、`detail-1.jpg` 与方海报已用首屏
+双栏真实帧 `real-desk-overview-zh.png` 经 `tools/make_poster.py --screenshot`
+合成；木鱼特写 `real-desk-fish-strike-zh.png` 保留为木鱼叙事源）：
 
 | 宽海报 2560×1440 | 电子木鱼详情图 2560×1440 |
 | --- | --- |

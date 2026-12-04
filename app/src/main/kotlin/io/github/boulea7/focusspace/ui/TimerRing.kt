@@ -1,7 +1,7 @@
 package io.github.boulea7.focusspace.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Text
 import io.github.boulea7.focusspace.breath.BreathMotion
 import io.github.boulea7.focusspace.core.PomodoroStatus
@@ -44,7 +45,18 @@ fun TimerRing(
     val reduceMotion = state.settings.reduceMotion
     val breath = state.breathFrame
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    // The W1 wide column uses a compact 224 dp ring. When the breathing
+    // guide is active the centre carries a fourth (phase) line plus the inner
+    // breath ring, so tighten only the centre typography / spacing there;
+    // colours and ring proportions (stroke widths, 0.60 breath radius) are
+    // untouched. The default 286 dp ring keeps the original metrics.
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val compactBreath = breath != null && maxHeight < COMPACT_RING_MAX_HEIGHT_DP.dp
+        val numberSize = if (compactBreath) COMPACT_NUMBER_SIZE_SP.sp else FocusTokens.HeroNumberSize
+        val phaseSize = if (compactBreath) FocusTokens.TitleSmSize else FocusTokens.TitleSize
+        val statusSize = if (compactBreath) FocusTokens.MetaSize else FocusTokens.BodySize
+        val textGap = if (compactBreath) 4.dp else 6.dp
+
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = 14.dp.toPx()
             val diameter = minOf(size.width, size.height) - stroke
@@ -112,7 +124,7 @@ fun TimerRing(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(textGap),
             modifier = Modifier.padding(horizontal = 24.dp),
         ) {
             if (breath != null) {
@@ -123,7 +135,7 @@ fun TimerRing(
                 }
                 Text(
                     text = "$phaseText  ${breath.phaseCountdownSeconds}",
-                    fontSize = FocusTokens.TitleSize,
+                    fontSize = phaseSize,
                     fontWeight = FocusTokens.WeightSemibold,
                     color = FocusTokens.AccentPressed,
                     textAlign = TextAlign.Center,
@@ -131,14 +143,14 @@ fun TimerRing(
             }
             Text(
                 text = frame.label,
-                fontSize = FocusTokens.HeroNumberSize,
+                fontSize = numberSize,
                 fontWeight = FocusTokens.WeightBold,
                 color = FocusTokens.TextPrimary,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = phaseLabel(copy, state),
-                fontSize = FocusTokens.BodySize,
+                fontSize = statusSize,
                 fontWeight = FocusTokens.WeightMedium,
                 color = if (frame.status == PomodoroStatus.PAUSED) FocusTokens.TextMuted else FocusTokens.AccentPressed,
                 textAlign = TextAlign.Center,
@@ -153,6 +165,12 @@ fun TimerRing(
         }
     }
 }
+
+/** Compact-ring threshold (dp): the W1 wide column ring is 224 dp. */
+private const val COMPACT_RING_MAX_HEIGHT_DP = 260
+
+/** Reduced countdown numeral size for the compact breathing ring (sp). */
+private const val COMPACT_NUMBER_SIZE_SP = 38
 
 /** Localized phase line for the ring. */
 fun phaseLabel(copy: FocusStrings, state: FocusUiState): String {

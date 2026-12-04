@@ -109,7 +109,9 @@ re-encoded below the 5 MiB limit and checked for exact pixel dimensions.
 `store/screens/real-*.png` are **real renders of the app's own Compose UI** on
 the JVM, produced by Roborazzi 1.49.0 + `roborazzi-compose` 1.49.0 on
 Robolectric 4.18.1 (NATIVE Skia graphics) with `androidx.test:core` 1.6.1.
-The seven screenshot tests are `testImplementation` only and never reach the APK.
+The screenshot tests (ten cases: nine in `StoreScreenScreenshotTest` plus the
+standalone `WoodfishSoundToggleScreenshotTest`) are `testImplementation` only
+and never reach the APK.
 
 The Spatial SDK window hosts and CompositionLocals (`DefaultWindowContainer` /
 `WindowContainer`, the native `Subwindow` and `Augment`,
@@ -138,14 +140,14 @@ IHDR chunk (not `BitmapFactory`, which trips Robolectric's FileDescriptor
 interceptor on JDK 21) and asserted against the qualifier-derived pixel size.
 
 ```sh
-# Render only the seven store-screen tests straight into store/screens/.
+# Render all store-screen tests (ten cases) straight into store/screens/.
 # The first dependency resolution may need the network once; afterwards the
 # artifacts are cached and --offline works.
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
 ANDROID_HOME=$HOME/Library/Android/sdk \
   ./gradlew --offline :app:recordStoreScreens
 
-# The same seven tests also run as part of the full gate; that task writes the
+# The same screenshot tests also run as part of the full gate; that task writes the
 # PNGs under app/build/store-screens so a normal test run never mutates the
 # tracked store assets:
 JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
@@ -165,26 +167,40 @@ around the card, so the card itself keeps its exact in-desk width
 
 | File | PNG size | Frame | Screen / sample state |
 | --- | --- | --- | --- |
-| `screens/real-desk-running-zh.png` | 2240×1440 | W1 1120×720 dp; `TIMER_CARD` anchor, 12 dp inset | Chinese default; 25/5 focus block RUNNING at `20:48` with the blue progress arc,「专注中」「第 1 / 4 轮」; full timer card rim; woodfish row「今日 36 击」+「连击 x5」; pinned「暂停 / 结束」 |
-| `screens/real-desk-running-en.png` | 2240×1440 | same anchor, English locale | Complete English copy: `Focusing`, `Round 1 / 4`, `36 taps today`, `Combo x5`, `Pause / End`; the anchor aligns the card/ring geometry with the ZH frame despite different text metrics (ring-top arc measured at the same PNG y) |
-| `screens/real-desk-fish-strike-zh.png` | 2240×1440 | W1 `FISH_CARD` anchor, 8 dp inset | Original warm-wood Canvas wooden fish (the window's largest interactive piece, 340 dp base) with grain / mouth slit / contact shadow,「今日 36 击」and the enhanced gold「连击 x5」badge; the full woodfish card top rim is in frame. Settled idle frame — see animation note below |
-| `screens/real-desk-fish-controls-zh.png` | 2240×1440 | W1 `FISH_CONTROLS` anchor on the timbre row, 12 dp inset | The WoodfishPad controls previously below the fold: three timbres「清亮 / 低沉 / 引磬轻叮」(Clear selected) and the `A−` / `100%` / `A+` scale row with its themed slider; the SoundscapePanel card follows below |
-| `screens/real-break-breath-zh.png` | 2240×1440 | W1 timer card in break phase, `TIMER_CARD` anchor with a tight 4 dp inset | Real completed 25 min focus → auto 5 min break; BOX `4-4-4-4` guide on, parked 2.8 s into inhale:「吸气 2」, break countdown `04:58`,「短休」, inner breath ring, guide switch and mode segmented control「4-7-8 / 方块 4-4-4-4 / 共振 5.5 次/分」all in frame with「跳过休息」 |
+| `screens/real-desk-overview-zh.png` | 2240×1440 | W1 1120×720 dp; **production default geometry**, no anchor, all columns scroll=0; wide dual column (glass-inner 1048 dp ≥ 900 dp breakpoint) | The roadshow first-screen same-frame evidence: LEFT column has the complete 240 dp timer card (blue arc, `20:48`,「专注中」「第 1 / 4 轮」, no crop) above「番茄配置」; RIGHT column has the 272 dp woodfish hero with「今日 36 击」+ enhanced「连击 x5」badge, the full original fish, the gaze hint and the「木鱼音效」ON switch; the pinned「暂停 / 结束」bar is fully visible; no overlap or overflow |
+| `screens/real-desk-narrow-zh.png` | 1760×1200 | W1 minimum window 880×600 dp; glass-inner 808 dp < 900 dp -> original single scroll column; `TIMER_CARD` anchor, 12 dp inset | Locks the narrow fallback: one full-width column in the original section order (config -> coach -> timer -> fish -> soundscape -> hint); the large 286 dp anchored timer ring card (`20:48` /「专注中」/「第 1 / 4 轮」) is complete and the「暂停 / 结束」bar stays pinned |
+| `screens/real-desk-running-zh.png` | 2240×1440 | W1 1120×720 dp wide dual column; `TIMER_CARD` anchor in the LEFT column (240 dp ring), 12 dp inset | Chinese default; 25/5 focus block RUNNING at `20:48` with the blue progress arc,「专注中」「第 1 / 4 轮」; the right column carries「今日 36 击」+「连击 x5」and the 272 dp fish; the timer card is the first left-column child so the anchor lands at the column top (same composition as the overview) |
+| `screens/real-desk-running-en.png` | 2240×1440 | same wide dual column, English locale | Complete English copy: `Focusing`, `Round 1 / 4`, `36 taps today`, `Combo x5`, `Woodfish sound`, `Pause / End`; the per-column layout keeps ZH/EN geometry identical despite different text metrics |
+| `screens/real-desk-fish-strike-zh.png` | 2240×1440 | WoodfishPad **standalone close-up** at the full W1 capture size (not the desk host); canonical 340 dp hero base, 40 dp horizontal host padding, centred on the pale backdrop | The woodfish close-up / detail-1 source: original warm-wood Canvas fish (grain arcs / mouth slit / contact shadow) as the visual centre with「今日 36 击」and the enhanced gold「连击 x5」badge, the gaze/tap hint, the「木鱼音效」ON switch, the three timbres「清亮 / 低沉 / 引磬轻叮」and the `A−` / `100%` / `A+` scale row. Settled idle frame — see animation note below |
+| `screens/real-desk-fish-sound-zh.png` | 1280×1560 | Standalone WoodfishPad card at `w640dp-h780dp-xhdpi`, 16 dp host padding | Evidence for the independent woodfish sound switch: the「木鱼音效」row with the PICO Switch in the ON state sits directly below the hint and above the timbre segmented row; same running fixture (今日 36 击 / 连击 x5) |
+| `screens/real-desk-fish-controls-zh.png` | 2240×1440 | W1 wide RIGHT column; `FISH_CONTROLS` anchor on the timbre row, 12 dp inset | The WoodfishPad controls reached by scrolling the right column: three timbres「清亮 / 低沉 / 引磬轻叮」(Clear selected) and the `A−` / `100%` / `A+` scale row with its themed slider; the SoundscapePanel card follows below in the same column; the hero fish / hint / sound switch are above the anchored row |
+| `screens/real-break-breath-zh.png` | 2240×1440 | W1 wide LEFT column break phase; `TIMER_CARD` anchor with a tight 4 dp inset; compact 240 dp ring with TimerRing's compact breath typography | Real completed 25 min focus -> auto 5 min break; BOX `4-4-4-4` guide on, parked 2.8 s into inhale:「吸气 2」, break countdown `04:58`,「短休」, inner breath ring, guide switch and mode segmented control「4-7-8 / 方块 4-4-4-4 / 共振 5.5 次/分」all in frame with「跳过休息」; the right column shows the break fixture's zero-tap woodfish card |
 | `screens/real-soundscape-mix-zh.png` | 2192×1320 | SoundscapePanel at its real 1048 dp card width | Five-channel mix: 雨 40% and 林鸟 50% enabled with blue progress fills / switches / glyphs / percent; 风 / 白噪 / 棕噪 off at 50% with legible warm-grey disabled rails and thumbs (themed `FocusSlider` colors) |
 | `screens/real-stats-week-zh.png` | 1440×1640 | W2 720×820 dp; `frameCalendar` anchor | 28-day sample library through the real stats pipeline: tiles `128` 今日专注分钟 / `6` 今日番茄 / `28` 连续打卡天 / `36` 今日木鱼击; near-7-day chart `25 / 50 / 1 / 40 / 75 / 30 / 128` with today's solid bar; December 2026 month grid scrolled so all six weeks (including the accented today cell `28` and the 29–31 / next-month cells), the legend and the first recent records are fully inside the viewport |
 
-Framing for the scrolled W1/W2 frames is driven by layout anchors rather than
-fixed pixel offsets: `StoreScreenScreenshotTest.kt` passes
-`DeskScrollAnchor` (`TIMER_CARD` / `FISH_CARD` / `FISH_CONTROLS`) with a per-frame
-`anchorTopInsetDp` to `FocusDeskContent`, and `StatsWindowContent(frameCalendar =
-true)` aligns the calendar card. The composables measure the anchor and viewport
-coordinates after the first layout and scroll the real `ScrollState` /
-`LazyListState` before Roborazzi captures, so ZH/EN and layout-metric changes
-stay aligned. The woodfish gold halo / particles and the floating `+1` are a
+The W1 middle area is a `BoxWithConstraints`: glass-inner content width
+`>= 900 dp` selects the two independent scroll columns (left: recovery banner /
+timer / config / coach, with the timer ring at 240 dp and the timer before
+config; right: woodfish at 272 dp / soundscape / keyboard hint), and below the
+breakpoint it keeps the original single column with the original section order
+and the 286 dp ring. Framing for the scrolled frames is driven by layout anchors
+rather than fixed pixel offsets: `StoreScreenScreenshotTest.kt` passes
+`DeskScrollAnchor` (`TIMER_CARD` / `FISH_CARD` / `FISH_CONTROLS`) with a
+per-frame `anchorTopInsetDp` to `FocusDeskContent`, which routes a
+`DeskAnchorHost` (anchor + viewport `LayoutCoordinates`) and
+`DeskAnchorAlignment` to the matching column's `ScrollState` (left timer
+column, right fish column, or the narrow single column). The composables
+measure after the first layout and scroll before Roborazzi captures, so ZH/EN
+and layout-metric changes stay aligned; when `anchorSection == null` no anchor
+is attached and all scroll states stay at 0 (the overview frame). The W2
+`StatsWindowContent(frameCalendar = true)` aligns its `LazyListState` to the
+calendar card the same way. The woodfish gold halo / particles and the floating `+1` are a
 ~500 ms one-shot animation keyed by `fishTapSeq`; Roborazzi's idle capture
-resolves that transient to its settled frame, so the fish frames pin the
-persistent strike evidence (the `连击 x5` badge and the today count) instead.
-The KDoc on `StoreScreenScreenshotTest` states this explicitly.
+normally resolves that transient to the settled frame, so the fish frames pin
+the persistent strike evidence (the `连击 x5` badge and the today count); the
+standalone close-up can occasionally catch the fading gold ring, which is the
+real effect rather than a mock. The KDoc on `StoreScreenScreenshotTest` states
+the frame inventory explicitly.
 
 Three version/runtime pitfalls are encoded in the build and must not regress:
 
@@ -200,13 +216,16 @@ Three version/runtime pitfalls are encoded in the build and must not regress:
   `testOptions.unitTests.isIncludeAndroidResources = true` is required for the
   merged manifest/resources.
 
-The committed `poster-2560x1440.jpg` / `detail-1.jpg` /
-`square-poster-1024.jpg` are regenerated by `tools/make_poster.py` from the real
-`screens/real-desk-fish-strike-zh.png` hero frame (`--screenshot`; the square
-poster embeds the regenerated `store/icon-1024.jpg`). Running the script without
-`--screenshot` still renders its built-in FocusSpace script mock as a fallback.
-The `real-*.png` screens remain the verified real-UI source for the next
-poster/detail pass or a headset-free store update.
+The committed `poster-2560x1440.jpg` / `square-poster-1024.jpg` are
+regenerated by `tools/make_poster.py` from the real dual-column overview frame
+`screens/real-desk-overview-zh.png` (`--screenshot`; the square poster embeds
+the regenerated `store/icon-1024.jpg`); `detail-1.jpg` in the single-screenshot
+run uses the same source, while the seven-image `--detail-set` matrix uses the
+standalone `real-desk-fish-strike-zh.png` woodfish close-up for detail-1 (see
+the detail-set section below). Running the script without `--screenshot` still
+renders its built-in FocusSpace script mock as a fallback. The `real-*.png`
+screens remain the verified real-UI source for the next poster/detail pass or
+a headset-free store update.
 
 ## Before submission
 
