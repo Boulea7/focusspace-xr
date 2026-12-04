@@ -37,7 +37,7 @@
 
 1. **安装与启动**（由维护者本人执行；自动化流程不操作 adb）：
    ```sh
-   cd /Users/ln/Developer/Personal/focusspace-xr
+   cd ~/Developer/Personal/focusspace-xr
    adb devices                      # 确认 Space Pro 在线
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
@@ -119,7 +119,7 @@
 | **功能设计（25）** | W2 统计：四大数字、近 7 日图、42 格月历翻页、最近 20 条、连续天数口径（≥60 秒） | `core/FocusStats.kt`、`ui/StatsCharts.kt`、`StatsWindow.kt`；`FocusStatsTest.kt` | §2 S10/S11 |
 | **功能设计（25）** | 持久化与恢复：原子 tmp→rename + `.bak` + 损坏隔离 + 高版本 schema 只读降级；设置 SharedPreferences + JSON 编解码 | `core/FocusLogStore.kt`、`FocusLogRepository.kt`、`FocusCodec.kt`、`FocusSettingsCodec.kt`、`data/FocusSettingsStore.kt`；`FocusLogStoreTest/FocusLogRepositoryTest/FocusCodecTest/FocusSettingsTest` | 杀进程保留（问答 Q2） |
 | **完成度（10）** | 自动化质量门：JVM 单元测试全绿（15 个测试类、117 个用例）、Manifest 零权限门禁、i18n parity、音频字节复现、Compose 商店渲染测试 | `app/src/test/`、`ManifestGateTest.kt`、`.github/workflows/ci.yml` | `./gradlew --offline testDebugUnitTest assembleDebug` |
-| **完成度（10）** | 上架物料与自检：图标 / 宽海报 / 方海报 / 7 张详情图尺寸体积合规；`vibelab.yaml` 清单；仓库校验器 FAIL 0 | `store/`、`vibelab.yaml`、`tools/vibelab_check.py`；最终校验 `python3 -I /Users/ln/Developer/Personal/vibelab-starter/tools/vibelab_check.py .` | 校验汇总 `PASS 27 · WARN 0 · FAIL 0`（基线） |
+| **完成度（10）** | 上架物料与自检：图标 / 宽海报 / 方海报 / 7 张详情图尺寸体积合规；`vibelab.yaml` 清单；仓库校验器 FAIL 0 | `store/`、`vibelab.yaml`、`tools/vibelab_check.py`；最终校验 `python3 -I ~/Developer/Personal/vibelab-starter/tools/vibelab_check.py .` | 校验汇总 `PASS 27 · WARN 0 · FAIL 0`（基线） |
 | **完成度（10）** | 文档与合规齐全：README、PRIVACY、SPEC、规则证据、素材台账、第三方许可、MIT LICENSE、本路演包 | `README.md`、`PRIVACY.md`、`docs/SPEC.md`、`docs/VIBELAB_RULES.md`、`ASSET_CREDITS.md`、`THIRD_PARTY_NOTICES.md`、`docs/ROADSHOW.md` | 评委可直接查仓库；真机 soak 协议见 `docs/SPEC.md` §11.4 |
 | **路演（10）** | 3 分钟可走完的真实闭环 + 逐步骤 runbook + 评分映射 + 诚实问答（本文件） | `docs/ROADSHOW.md` | 按 §1 分镜彩排 |
 

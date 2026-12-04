@@ -25,7 +25,7 @@ Packsmithy、Gregor Quendel、Eric Matyas、Brylie Christopher Oxley 等署名�
 | `cue_bell.ogg` | 呼吸相位切换 / 休息结束轻铃（受「阶段提示音」开关与音量控制，默认 35%） | Freesound #846674 `846674_nikoletb_little-bell_hq.ogg`（Little bell）；<https://freesound.org/people/NikoletB/sounds/846674/> | NikoletB | [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 134,784 B | `d249a7e6f9f264dd` |
 | `complete_jingle.ogg` | 专注块自然完成时的完成轻音 | Freesound #619840 `619840_cogfirestudios_achievement-accomplish-jingle-app-ui_hq.ogg`（Achievement / Accomplish jingle app UI）；<https://freesound.org/people/CogFireStudios/sounds/619840/> | CogFireStudios | [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 39,483 B | `d918c3bc70436745` |
 
-复制方式：`cp` 自 `/Users/ln/Developer/Personal/cloudbreath-xr/app/src/main/assets/audio/`
+复制方式：`cp` 自 `~/Developer/Personal/cloudbreath-xr/app/src/main/assets/audio/`
 （该目录文件又复制自 `~/Developer/Personal/pico-asset-library/audio/` 已校验台账）。
 5 条 OGG 合计约 1.27 MiB。所有 `.ogg` / `.wav` 已在 `app/build.gradle.kts` 的
 `androidResources.noCompress` 中声明，以 Stored 方式打包，供 `MediaPlayer` /
