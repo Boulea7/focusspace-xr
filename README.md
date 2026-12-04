@@ -8,6 +8,7 @@
 
 - 仓库：<https://github.com/Boulea7/focusspace-xr>（公开）
 - 规格基线：[`docs/SPEC.md`](docs/SPEC.md)
+- 路演工具包：[`docs/ROADSHOW.md`](docs/ROADSHOW.md)（3 分钟故事板、头显演示 Runbook、官方评分映射与 8 个评委问答）
 - 隐私政策：[`PRIVACY.md`](PRIVACY.md)
 - 素材台账：[`ASSET_CREDITS.md`](ASSET_CREDITS.md) · 第三方许可：[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) · 代码许可：[`LICENSE`](LICENSE)（MIT）
 
@@ -233,7 +234,8 @@ app/src/test/  JVM 单元测试（15 个测试类 / 116 个用例，全绿）
 tools/         vibelab_check、make_icon、make_poster、make_woodfish_source、
                gen_audio、gen_woodfish、rename_package 与规则 JSON
 store/         提交物料（图标 / 海报 / 详情图 / 源图）
-docs/          SPEC.md（实现基线）、VIBELAB_RULES.md（上架规则证据）
+docs/          SPEC.md（实现基线）、VIBELAB_RULES.md（上架规则证据）、
+               ROADSHOW.md（路演分镜 / Runbook / 评分映射 / 问答）
 ```
 
 ## 致谢
