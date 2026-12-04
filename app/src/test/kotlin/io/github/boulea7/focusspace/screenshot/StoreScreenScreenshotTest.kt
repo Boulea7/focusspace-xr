@@ -345,11 +345,15 @@ class StoreScreenScreenshotTest {
     @Config(qualifiers = SOUNDSCAPE_QUALIFIERS, application = Application::class)
     fun realSoundscapeMixerChinese() {
         val controller = StoreScreenFixtures.soundscapeController()
-        captureStorePng(
+        val png = captureStorePng(
             fileName = "real-soundscape-mix-zh.png",
             expectedWidthPx = SOUNDSCAPE_WIDTH_PX,
             expectedHeightPx = SOUNDSCAPE_HEIGHT_PX,
         ) { SoundscapeCaptureHost(controller) }
+        // Pixel regression for the brown-noise glyph integer-division defect
+        // (glass P1-1 / U1): the fixed wave must carry a real vertical amplitude
+        // instead of collapsing to the 3-4 px round-capped dash.
+        assertBrownNoiseWaveAmplitude(png)
     }
 
     @Test
@@ -413,7 +417,7 @@ class StoreScreenScreenshotTest {
         expectedWidthPx: Int,
         expectedHeightPx: Int,
         content: @Composable () -> Unit,
-    ) {
+    ): File {
         val dir = File(System.getProperty("store.screens.dir") ?: "build/store-screens")
         dir.mkdirs()
         val out = File(dir, fileName)
@@ -438,7 +442,93 @@ class StoreScreenScreenshotTest {
             height,
         )
         println("STORE_SCREEN $fileName ${width}x${height} ${out.length()}B -> ${out.absolutePath}")
+        return out
     }
+
+    /**
+     * Pixel-level regression for the five-track「棕噪」(brown noise) glyph.
+     *
+     * The frame is 2192x1320 (1096x660 dp host at xhdpi). The last channel row
+     * puts the 26 dp [io.github.boulea7.focusspace.ui.ChannelGlyph] Canvas at a
+     * 52 px box whose ink column is x ~86..142 and whose centre is y ~1162.
+     * The ROI is deliberately tightened to that glyph column (x 76..156): the
+     * localized「棕噪」label starts around x=172, so a wider ROI would measure
+     * the label's 32 px glyph height even when the icon itself is the broken
+     * horizontal dash. On the defective integer-division render the dark core
+     * spans only 4 px (the round-capped bar); the repaired two-sine wave spans
+     * roughly 24-30 px of ink, so the 14 px floor separates the two states.
+     *
+     * The PNG is decoded with `javax.imageio.ImageIO` (reached reflectively
+     * because the Android-stub test compile classpath lacks java.desktop)
+     * rather than `BitmapFactory`, which trips Robolectric's FileDescriptor
+     * interceptor on JDK 21 (see [readPngDimensions]).
+     */
+    private fun assertBrownNoiseWaveAmplitude(png: File) {
+        val span = brownWaveDarkVerticalSpan(png)
+        assertTrue(
+            "brown-noise glyph ROI ${BROWN_WAVE_ROI_X0}..${BROWN_WAVE_ROI_X1} x " +
+                "${BROWN_WAVE_ROI_Y0}..${BROWN_WAVE_ROI_Y1} found no dark stroke pixels in ${png.name}",
+            span.darkPixels > 0,
+        )
+        assertTrue(
+            "brown-noise wave vertical span ${span.spanPx}px (dark y ${span.minY}..${span.maxY}, " +
+                "${span.darkPixels} dark pixels) is below the ${BROWN_WAVE_MIN_SPAN_PX}px " +
+                "amplitude floor; the integer-division dash regression may be back",
+            span.spanPx >= BROWN_WAVE_MIN_SPAN_PX,
+        )
+        println(
+            "BROWN_WAVE_REGRESSION ${png.name} span=${span.spanPx}px " +
+                "y=${span.minY}..${span.maxY} dark=${span.darkPixels}",
+        )
+    }
+
+    /**
+     * Measures the vertical span of dark pixels in the brown-noise icon ROI.
+     *
+     * The PNG is decoded with `javax.imageio.ImageIO` (the task-prescribed
+     * JDK decoder; `BitmapFactory.decodeFile` trips Robolectric's
+     * FileDescriptor interceptor on JDK 21, see [readPngDimensions]). The
+     * Android-unit-test Kotlin/Java compile classpath resolves against the
+     * SDK stub `android.jar`, which omits the `java.desktop` package
+     * `javax.imageio`; the forked Robolectric test JVM is the full JDK 21,
+     * so the decoder is reached reflectively here and no build classpath
+     * change is needed.
+     */
+    private fun brownWaveDarkVerticalSpan(png: File): BrownWaveSpan {
+        val imageIoClass = Class.forName("javax.imageio.ImageIO")
+        val readFile = imageIoClass.getMethod("read", File::class.java)
+        val image = readFile.invoke(null, png)
+            ?: error("ImageIO could not decode the store PNG: ${png.absolutePath}")
+        val getRgb = image.javaClass.getMethod(
+            "getRGB",
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+        )
+        var minY = Int.MAX_VALUE
+        var maxY = Int.MIN_VALUE
+        var darkPixels = 0
+        for (y in BROWN_WAVE_ROI_Y0 until BROWN_WAVE_ROI_Y1) {
+            for (x in BROWN_WAVE_ROI_X0 until BROWN_WAVE_ROI_X1) {
+                val rgb = getRgb.invoke(image, x, y) as Int
+                val r = (rgb shr 16) and 0xFF
+                val g = (rgb shr 8) and 0xFF
+                val b = rgb and 0xFF
+                // Luminance threshold tuned against the off-channel TextMuted
+                // stroke (#6B6354, lum ~100) on the near-white glass card;
+                // anti-aliased edge pixels stay below 200.
+                val luminance = 0.299 * r + 0.587 * g + 0.114 * b
+                if (luminance < BROWN_WAVE_DARK_LUM_MAX) {
+                    darkPixels++
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        if (darkPixels == 0) return BrownWaveSpan(-1, -1, 0, 0)
+        return BrownWaveSpan(minY, maxY, maxY - minY + 1, darkPixels)
+    }
+
+    private data class BrownWaveSpan(val minY: Int, val maxY: Int, val spanPx: Int, val darkPixels: Int)
 
     /** Parses the PNG IHDR width/height (big-endian uint32 at bytes 16..23). */
     private fun readPngDimensions(png: File): Pair<Int, Int> {
@@ -605,6 +695,16 @@ class StoreScreenScreenshotTest {
         const val SOUNDSCAPE_QUALIFIERS = "w1096dp-h660dp-xhdpi"
         const val SOUNDSCAPE_WIDTH_PX = 2192
         const val SOUNDSCAPE_HEIGHT_PX = 1320
+
+        // Brown-noise glyph pixel regression ROI (see assertBrownNoiseWaveAmplitude).
+        // Icon-only column around the last row's 52 px ChannelGlyph box; the
+        // y band covers the repaired wave excursion around the ~y1162 centre.
+        const val BROWN_WAVE_ROI_X0 = 76
+        const val BROWN_WAVE_ROI_X1 = 156
+        const val BROWN_WAVE_ROI_Y0 = 1112
+        const val BROWN_WAVE_ROI_Y1 = 1212
+        const val BROWN_WAVE_DARK_LUM_MAX = 200.0
+        const val BROWN_WAVE_MIN_SPAN_PX = 14
 
         // Anchor insets (dp below the scroll viewport top) tuned against the
         // rendered PNGs: the running timer card is ~326dp tall and the fish

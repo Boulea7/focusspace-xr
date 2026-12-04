@@ -155,14 +155,19 @@ private fun DrawScope.drawWhiteNoise(color: Color) {
 
 private fun DrawScope.drawBrownNoise(color: Color, stroke: Stroke) {
     // Smooth low-frequency wave (brown noise = integrated, rumbling).
+    // NOTE: the loop fraction must be computed in Float. `i / steps` with two
+    // Int operands is integer division and was always 0 for i in 0..40, so all
+    // 41 path points collapsed onto y = h/2 and the glyph rendered as a
+    // round-capped horizontal dash (the store detail-7 source frame defect).
     val w = size.width
     val h = size.height
     val path = Path()
     val steps = 40
     for (i in 0..steps) {
-        val x = w * i / steps
-        val y = h / 2 + sin(i / steps * Math.PI.toFloat() * 2f) * h * 0.26f +
-            sin(i / steps * Math.PI.toFloat() * 5f) * h * 0.06f
+        val t = i.toFloat() / steps
+        val x = w * t
+        val y = h / 2 + sin(t * Math.PI.toFloat() * 2f) * h * 0.28f +
+            sin(t * Math.PI.toFloat() * 5f) * h * 0.07f
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     drawPath(path, color, style = Stroke(width = stroke.width * 1.15f, cap = StrokeCap.Round))
